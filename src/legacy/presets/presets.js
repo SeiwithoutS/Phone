@@ -1,5 +1,4 @@
 import { defaultPromptEntries, readTavernPreset } from '../../features/presets/prompt-order'
-import { escapeHtml } from '../../runtime/files'
 import { collectionCard, importPromptCollection } from '../world-book/collection-actions.js'
 import { showCustomAlert, showCustomPrompt } from '../dialogs/dialogs.js'
 import { showScreen } from '../../app/routes'
@@ -51,7 +50,7 @@ export async function handlePresetImport(event) {
 
     } catch (error) {
         console.error("预设导入失败:", error);
-        await showCustomAlert("Import Failed", `Could not read the preset file. Error: ${escapeHtml(String(error.message))}`);
+        await showCustomAlert("Import Failed", `Could not read the preset file. Error: ${String(error.message)}`);
     } finally {
         
         event.target.value = null;
@@ -65,7 +64,7 @@ export async function importTavernPresetFile(tavernData, fileName) {
     if (!name?.trim()) return;
     await runtime.db.presets.add({ id: crypto.randomUUID(), name: name.trim(), content });
     await renderPresetScreen();
-    await showCustomAlert('Import Complete', 'Imported preset "' + escapeHtml(name.trim()) + '".');
+    await showCustomAlert('Import Complete', 'Imported preset "' + name.trim() + '".');
 }
 
 export async function renderOfflinePresetSelector(chat) {

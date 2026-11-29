@@ -1,4 +1,4 @@
-import { downloadJson, escapeHtml } from '../../runtime/files'
+import { downloadJson } from '../../runtime/files'
 import { createIconButton } from '../../components/icons'
 import { normalizeWorldInfo } from '../../features/world-book/model'
 import { showCustomAlert, showCustomConfirm } from '../dialogs/dialogs.js'
@@ -38,7 +38,7 @@ export function collectionCard(table, item, preview, edit, refresh) {
         try {
             if (await confirmDeletePromptCollection(table, item)) await refresh();
         } catch (error) {
-            await showCustomAlert('Delete failed', escapeHtml(String(error.message)));
+            await showCustomAlert('Delete failed', String(error.message));
         }
     }));
     card.append(open, actions);
@@ -47,7 +47,7 @@ export function collectionCard(table, item, preview, edit, refresh) {
 
 export async function confirmDeletePromptCollection(table, item) {
     const { setting, label } = collections[table];
-    if (!await showCustomConfirm('Delete ' + label, `Delete "${escapeHtml(String(item.name))}" and all its entries?`, { confirmButtonClass: 'btn-danger' })) return false;
+    if (!await showCustomConfirm('Delete ' + label, `Delete "${item.name}" and all its entries?`, { confirmButtonClass: 'btn-danger' })) return false;
     const { id } = item;
     const updates = await runtime.db.transaction('rw', runtime.db[table], runtime.db.chats, async tx => {
         await tx[table].delete(id);

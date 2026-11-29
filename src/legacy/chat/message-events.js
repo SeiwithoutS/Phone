@@ -5,7 +5,6 @@ import { showCustomAlert } from '../dialogs/dialogs.js'
 import { openSharedHistoryViewer } from '../qzone/gestures.js'
 import { showGiftReceipt } from '../shopping/store.js'
 import { runtime } from '../runtime/state.js'
-import { escapeHtml } from '../../runtime/files'
 
 export function bindChatMessageActions() {
   document.getElementById('chat-messages').addEventListener('click', async (e) => {
@@ -90,7 +89,7 @@ if (voiceBody) {
                         
                         showCustomAlert(
                             `Deleted post by ${authorName}`, 
-                            originalContent.replace(/\n/g, '<br>')
+                            originalContent
                         );
                     } else {
                         showCustomAlert("Notice", "The original post was permanently removed.");
@@ -169,12 +168,12 @@ if (voiceBody) {
                     
                     if (recalledMsg?.recalledData) {
                         const { originalType, originalContent, originalMeaning } = recalledMsg.recalledData;
-                        const content = escapeHtml(typeof originalContent === 'string' ? originalContent : JSON.stringify(originalContent) ?? '');
+                        const content = typeof originalContent === 'string' ? originalContent : JSON.stringify(originalContent) ?? '';
                         const labels = { text: 'Original message', user_photo: 'Photo description', ai_image: 'Image description',
                             text_image: 'Image description', voice_message: 'Voice message' };
                         const label = Object.hasOwn(labels, originalType) ? labels[originalType] : String(originalType || 'message').replaceAll('_', ' ');
-                        let details = `${escapeHtml(label)}: “${content}”`;
-                        if (originalType === 'sticker') details = `Sticker: ${escapeHtml(String(originalMeaning || 'No description'))}\nURL: ${content}`;
+                        let details = `${label}: “${content}”`;
+                        if (originalType === 'sticker') details = `Sticker: ${String(originalMeaning || 'No description')}\nURL: ${content}`;
                         if (originalType === 'transfer') details = 'A transfer message was recalled.';
                         showCustomAlert('Recalled message', details);
                     }

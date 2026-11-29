@@ -17,6 +17,7 @@
   outline-offset: 3px;
 }
 html { font-size: var(--app-font-size, 100%); }
+:root { --phone-content-width: 43rem; }
 
 html, body, #root {
   width: 100%;
@@ -35,6 +36,30 @@ html, body, #root {
   height: 100%;
   min-height: 0;
   overflow: clip;
+}
+.screen > :is(.form-container, .list-container),
+#qzone-screen .qzone-content,
+#favorites-view > :is(.search-bar-container, .list-container),
+#memories-view > .list-container,
+#npc-list-view > .list-container,
+#shopping-screen > :is(#product-category-tabs, #product-grid) {
+  box-sizing: border-box;
+  width: min(100%, var(--phone-content-width));
+  min-height: 0;
+  margin-inline: auto;
+}
+.modal > .modal-content { max-width: var(--phone-content-width); }
+
+#cart-screen #cart-footer {
+  position: relative;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#cart-screen #checkout-btn { min-height: 44px; }
+#phone-screen :is(#cart-footer, #product-detail-footer, #member-management-actions, #search-bar) {
+  padding-inline: max(12px, env(safe-area-inset-left), calc((100% - var(--phone-content-width)) / 2 + 12px))
+    max(12px, env(safe-area-inset-right), calc((100% - var(--phone-content-width)) / 2 + 12px));
 }
 #status-bar {
   top: env(safe-area-inset-top);

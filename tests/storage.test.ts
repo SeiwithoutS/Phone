@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
 import JSZip from 'jszip'
-import { openLocalStore } from '../server/storage.js'
+import { createStorageHandler, openLocalStore } from '../server/storage.js'
 import { normalizeWorldInfo } from '../src/features/world-book/model.js'
 import { promptSteps, readTavernPreset } from '../src/features/presets/prompt-order.js'
 import { buildContext, latestUserTurn, messageTokens, normalizeContext } from '../src/features/context/budget.js'
@@ -12,6 +14,101 @@ import { localDateKey, resolveTimeZone, timeDifference } from '../src/features/c
 import { formatChatActionNotice } from '../src/features/chat/action-notices.js'
 import { changeCharacterNickname, describeUserIdentity, recoverLegacyNickname } from '../src/features/chat/user-identity.js'
 import { decodePortable, encodePortable } from '../src/storage/portable.js'
+import { parseStickerCatalog } from '../src/features/stickers/pack-catalog.js'
+
+test('GitHub sticker packs preserve image filenames and reject duplicate or unsafe paths', () => {
+  const cute = { id: 'cute', name: ' Mèo nhỏ ', color: '#9ca9dc', cover: 'Bìa.webp', files: ['Xin chào.png', 'Buồn.gif'] }
+  assert.deepEqual(parseStickerCatalog({ packs: [] }), [])
+  assert.deepEqual(parseStickerCatalog({ packs: [cute] }), [{ ...cute, name: 'Mèo nhỏ' }])
+  const names = ['Mèo / chào 😺', 'Buồn']
+  assert.deepEqual(parseStickerCatalog({ packs: [{ ...cute, names }] })[0].names, names)
+  assert.throws(() => parseStickerCatalog({ packs: [{ ...cute, names: ['Only one'] }] }), /invalid format/)
+  for (const file of ['../name.png', 'nested/name.png', 'nested\\name.png', 'script.svg', 'https://example.com/image.png']) {
+    assert.throws(() => parseStickerCatalog({ packs: [{ ...cute, files: [file] }] }), /invalid format/)
+  }
+  assert.throws(() => parseStickerCatalog({ packs: [cute, cute] }), /invalid format/)
+  assert.throws(() => parseStickerCatalog({ packs: [{ ...cute, files: ['same.png', 'Same.png'] }] }), /invalid format/)
+})
+
+test('only one browser tab can save, including when tabs use different hostnames', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'eephone-tab-'))
+  const storage = createStorageHandler(directory, 'eephone.localhost')
+  const server = createServer((request, response) => {
+    void storage(request, response, () => response.writeHead(404).end())
+  })
+  const first = new AbortController()
+  const second = new AbortController()
+  try {
+    await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
+    const address = server.address()
+    assert.ok(address && typeof address !== 'string')
+    const url = 'http://127.0.0.1:' + address.port
+    const headers = { 'sec-fetch-site': 'same-origin' }
+    const firstTab = await fetch(url + '/api/tab', { headers, signal: first.signal })
+    const firstId = firstTab.headers.get('x-ephone-tab')
+    assert.equal(firstTab.status, 200)
+    assert.ok(firstId)
+    const alias = { ...headers, host: 'eephone.localhost:' + address.port }
+    const blocked = await fetch(url + '/api/tab', { headers: alias })
+    assert.equal(blocked.status, 409)
+    await blocked.json()
+    const save = async (revision: number, tabId?: string) => {
+      const response = await fetch(url + '/api/storage', {
+        method: 'PATCH',
+        headers: { ...headers, 'content-type': 'application/json', ...(tabId ? { 'x-ephone-tab': tabId } : {}) },
+        body: JSON.stringify({ revision, tables: {} }),
+      })
+      await response.json()
+      return response.status
+    }
+    assert.equal(await save(0), 409)
+    assert.equal(await save(0, firstId), 200)
+    first.abort()
+
+    let secondId: string | null = null
+    for (let attempt = 0; attempt < 30 && !secondId; attempt++) {
+      const response = await fetch(url + '/api/tab', { headers: alias, signal: second.signal })
+      secondId = response.headers.get('x-ephone-tab')
+      if (!secondId) {
+        assert.equal(response.status, 409)
+        await response.json()
+        await delay(20)
+      }
+    }
+    assert.ok(secondId)
+    assert.equal(await save(1, firstId), 409)
+    assert.equal(await save(1, secondId), 200)
+  } finally {
+    first.abort()
+    second.abort()
+    await new Promise<void>(resolve => {
+      server.close(() => resolve())
+      server.closeAllConnections()
+    })
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('stores sharing a directory reject stale writes and see the same winning snapshot', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'eephone-shared-storage-'))
+  try {
+    const left = openLocalStore(directory)
+    const right = openLocalStore(directory)
+    await Promise.all([left.snapshot(), right.snapshot()])
+    const attempts = await Promise.allSettled([left, right].map((store, index) =>
+      store.save({ revision: 0, tables: { globalSettings: { nextId: 1, rows: [{ id: 'main', writer: index }] } } })))
+    assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1)
+    const winner = attempts.findIndex(result => result.status === 'fulfilled')
+    const loser = attempts[1 - winner]
+    assert.equal(loser.status, 'rejected')
+    if (loser.status === 'rejected') assert.equal(loser.reason.status, 409)
+    for (const store of [left, right]) {
+      const snapshot = await store.snapshot()
+      assert.equal(snapshot.revision, 1)
+      assert.equal(snapshot.tables.globalSettings?.rows[0].writer, winner)
+    }
+  } finally { await rm(directory, { recursive: true, force: true }) }
+})
 
 test('legacy chat action notices translate their labels and preserve their original text fields', () => {
   const notice = (content: string, role = 'system', type = 'pat_message') => formatChatActionNotice({ role, type, content })

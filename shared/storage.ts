@@ -32,6 +32,9 @@ export const schema = {
   presets: { autoIncrement: false },
   presetCategories: { autoIncrement: true },
   readingLibrary: { autoIncrement: true },
+  readingSettings: { autoIncrement: false },
+  calendarSettings: { autoIncrement: false },
+  calendarEvents: { autoIncrement: false },
   npcs: { autoIncrement: true },
   deviceSettings: { autoIncrement: false },
 } as const

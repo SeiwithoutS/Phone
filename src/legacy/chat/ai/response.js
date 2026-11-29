@@ -7,7 +7,6 @@ import { showIncomingCallModal, startVideoCall } from '../../calls/calls.js'
 import { appendMessage, createMessageElement, renderChatInterface, updateChatHeaderStatus } from '../conversation.js'
 import { getDisplayNameInGroup, syncCharacterAvatarInGroups, syncCharacterNameInGroups } from '../groups.js'
 import { renderChatList } from '../list.js'
-import { handleAiGomokuMove } from '../../gomoku/gomoku.js'
 import { showNotification } from '../../home/status.js'
 import { playSong } from '../../music/player.js'
 import { renderQzonePosts } from '../../qzone/feed.js'
@@ -300,19 +299,6 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                         appendMessage(systemNotice, chat);
                         renderChatInterface(chatId);
                     }
-                }
-                continue;
-            }
-
-            case 'gomoku_move': {
-
-                const x = parseInt(msgData.x);
-                const y = parseInt(msgData.y);
-
-                if (!isNaN(x) && !isNaN(y)) {
-                    handleAiGomokuMove({ x: x, y: y });
-                } else {
-                    console.warn("AI的五子棋移动指令包含无效坐标，已忽略:", msgData);
                 }
                 continue;
             }
@@ -758,15 +744,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                 aiMessage = { role: 'system', type: 'pat_message', content: msgData.content, timestamp: messageTimestamp++ };
                 break;
             case 'share_link':
-                aiMessage = {
-                    ...baseMessage,
-                    type: 'share_link',
-                    title: msgData.title,
-                    description: msgData.description,
-                    source_name: msgData.source_name,
-                    content: msgData.content
-                };
-                break;
+                continue; // Legacy responses can contain this retired action.
             case 'send_and_recall': {
                 if (!isViewingThisChat) continue;
                 const tempMessageData = { ...baseMessage, content: msgData.content };

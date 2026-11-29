@@ -223,87 +223,8 @@
             background-color: rgba(0, 123, 255, 0.2) !important;
         }
 
-#gomoku-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 350px;
-            z-index: 50;
-            pointer-events: none; 
-            overflow: hidden;     
-            display: none;        
-        }
-
-#gomoku-content-wrapper {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: transparent !important;
-            backdrop-filter: none !important;
-            box-shadow: none !important;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            gap: 15px;
-            padding: 15px 0;
-            box-sizing: border-box;
-            transition: transform 0.3s ease-out;
-            transform: translateY(-100%);
-            pointer-events: auto;
-        }
-
-#phone-screen.dark-mode #gomoku-content-wrapper {
-            background-color: rgba(28, 28, 30, 0.9);
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-        }
-
-#gomoku-overlay.visible #gomoku-content-wrapper {
-            transform: translateY(0);
-        }
-
 #chat-messages {
             transition: padding-top 0.3s ease-out;
-        }
-
-#gomoku-board {
-            background-color: #e4b591;
-            border-radius: 8px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
-            cursor: pointer;
-        }
-
-#gomoku-controls {
-            width: 100%;
-            text-align: center;
-            flex-shrink: 0;
-        }
-
-#close-gomoku-btn {
-            padding: 6px 15px;
-            border-radius: 15px;
-            border: 1px solid var(--text-secondary);
-            background-color: rgba(255,255,255,0.5);
-            color: var(--text-secondary);
-            cursor: pointer;
-            font-size: 0.8125rem;
-        }
-
-#phone-screen.dark-mode #close-gomoku-btn {
-            background-color: rgba(0,0,0,0.2);
-            border-color: var(--text-secondary);
-        }
-
-#gomoku-overlay {
-            pointer-events: none;
-        }
-
-#gomoku-board,
-        #gomoku-controls {
-            pointer-events: auto;
         }
 
 #product-grid {

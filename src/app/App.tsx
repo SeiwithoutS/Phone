@@ -12,8 +12,9 @@ import { startMarketDelivery } from '../features/shopping/market-gifts'
 import { runtime } from '../legacy/runtime/state.js'
 
 import type { LocalDatabase } from '../storage/database'
+import { openAppTab } from '../storage/tab'
 
-type StartupStatus = 'loading' | 'ready' | 'error'
+type StartupStatus = 'loading' | 'ready' | 'blocked' | 'error'
 
 export function App() {
   const [status, setStatus] = useState<StartupStatus>('loading')
@@ -43,17 +44,42 @@ export function App() {
   useEffect(() => {
     if (initialized.current) return
     initialized.current = true
-    void startRuntime()
-      .then((opened: LocalDatabase) => {
+    let disconnected = false
+    async function start() {
+      const close = await openAppTab(() => {
+        disconnected = true
+        setDatabase(undefined)
+        setStartupError('This tab lost its connection to EPhone. Reload to reconnect.')
+        setStatus('error')
+      })
+      if (!close) {
+        setStatus('blocked')
+        return
+      }
+      try {
+        const opened: LocalDatabase = await startRuntime()
+        if (disconnected) return
         setDatabase(opened)
         bindImageDownloads()
         setStatus('ready')
-      })
-      .catch((error: unknown) => {
-        console.error('EPhone startup failed', error)
-        if (error instanceof Error) setStartupError(error.message)
-        setStatus('error')
-      })
+      } catch (error) {
+        close()
+        throw error
+      }
+    }
+    void start().catch((error: unknown) => {
+      console.error('EPhone startup failed', error)
+      if (error instanceof Error) setStartupError(error.message)
+      setStatus('error')
+    })
+  }, [])
+
+  useEffect(() => {
+    const reconnect = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload()
+    }
+    window.addEventListener('pageshow', reconnect)
+    return () => window.removeEventListener('pageshow', reconnect)
   }, [])
 
   useEffect(() => database && startSocialActivity(database), [database])
@@ -97,7 +123,7 @@ export function App() {
         </main>
       </div>
       <PhoneOverlays />
-      {storageError && (
+      {status === 'ready' && storageError && (
         <div className="storage-error" role="alert">
           <p>{storageError}</p>
           <button type="button" onClick={() => window.location.reload()}>Reload</button>
@@ -106,9 +132,12 @@ export function App() {
       {status !== 'ready' && (
         <div className="startup-overlay fixed inset-0 grid place-items-center p-4">
           <div className="startup-card rounded-2xl p-5 text-center">
-            {status === 'loading'
-              ? <p role="status">Starting EPhone…</p>
-              : <><p role="alert">{startupError || 'EPhone could not start. Check the terminal and retry.'}</p><button type="button" onClick={() => window.location.reload()}>Retry</button></>}
+            {status === 'loading' ? <p role="status">Starting EPhone…</p> : <>
+              <p role="alert">{status === 'blocked'
+                ? 'EPhone is already open in another tab. Switch to that tab, or close it and try again.'
+                : startupError || 'EPhone could not start. Check the terminal and retry.'}</p>
+              <button type="button" onClick={() => window.location.reload()}>Retry</button>
+            </>}
           </div>
         </div>
       )}

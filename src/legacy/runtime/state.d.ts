@@ -9,6 +9,7 @@ export const runtime: {
   db: LocalDatabase
   defaultAvatar: string
   activeCharacterId: string | null
+  activeStickerCategoryId: string
   state: {
     chats: Record<string, DirectChat | GroupChat | undefined>
     activeChatId: string | null

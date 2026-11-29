@@ -128,7 +128,7 @@ export class Table {
   }
 
   clear() { return this.write(table => { table.rows = [] }) }
-  restore(rows: InputRow[], nextId?: number) { return this.#save(rows, false, { nextId }) }
+  restore(rows: InputRow[], nextId?: number) { return this.#save(rows, true, { nextId }) }
   update(key: Key, changes: Record<string, unknown>) {
     return this.write(table => {
       const row = table.rows.find(item => item.id === key)

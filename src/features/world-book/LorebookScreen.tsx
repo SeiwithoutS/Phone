@@ -4,7 +4,7 @@ import { showScreen } from '../../app/routes'
 import { runtime } from '../../legacy/runtime/state.js'
 import { getLoreBooks, saveLoreBook } from './lore-storage'
 import { makeLoreEntry, readLoreBook } from './lore'
-import { downloadJson, escapeHtml } from '../../runtime/files'
+import { downloadJson } from '../../runtime/files'
 import { showCustomConfirm } from '../../legacy/dialogs/dialogs.js'
 import { IconButton } from '../../components/icons'
 import { CollectionLayoutButton, PromptEntryList, movePromptEntry } from '../../components/PromptEntryList'
@@ -52,7 +52,7 @@ function LorebookLibrary() {
   }
 
   async function deleteBook(book: LoreBook) {
-    if (await showCustomConfirm('Delete World Info', `Delete “${escapeHtml(book.name)}” and all its entries?`, { confirmButtonClass: 'btn-danger' })) {
+    if (await showCustomConfirm('Delete World Info', `Delete “${book.name}” and all its entries?`, { confirmButtonClass: 'btn-danger' })) {
       await commit(book, true)
     }
   }

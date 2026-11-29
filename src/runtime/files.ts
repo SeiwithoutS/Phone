@@ -19,8 +19,8 @@ export function imageSource(value: unknown) {
   }
 }
 
-export function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, char => ({
+export function escapeHtml(value: unknown) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]!)
 }

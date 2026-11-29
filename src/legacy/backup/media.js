@@ -1,11 +1,19 @@
 import { showCustomAlert, showCustomConfirm } from '../dialogs/dialogs.js'
 import { runtime } from '../runtime/state.js'
 
+const imageTables = ['chats', 'globalSettings', 'qzoneSettings', 'userStickers', 'customAvatarFrames'];
+
+function excludedImage(parent, key) {
+    return (parent === 'globalSettings' && ['wallpaper', 'cphoneWallpaper', 'globalChatBackground'].includes(key)) ||
+        (parent === 'settings' && key === 'background') ||
+        ['widgetData', 'appIcons', 'cphoneAppIcons'].includes(parent);
+}
+
 export async function compressAllLocalImages() {
     
     const confirmed = await showCustomConfirm(
         "Compress Images?",
-        "This permanently converts local images to JPEG and may reduce quality.<br><br>Export a backup before continuing.",
+        "This permanently converts local images to JPEG and may reduce quality.\n\nExport a backup before continuing.",
         { confirmButtonClass: 'btn-danger', confirmText: '我已了解风险，确认压缩' }
     );
 
@@ -23,52 +31,25 @@ export async function compressAllLocalImages() {
     };
 
     try {
-        
-        
-        
-        
-        
-        console.log("压缩步骤 1/3: 正在从数据库读取所有相关数据...");
-        const tablesToScan = [
-            'chats', 'globalSettings', 'qzoneSettings', 
-            'userStickers', 'customAvatarFrames'
-        ];
-        const allData = [];
-        for (const tableName of tablesToScan) {
-            const table = runtime.db.table(tableName);
-            const records = await table.toArray();
-            allData.push({ tableName, records });
-        }
-
-        
-        console.log("压缩步骤 2/3: 正在内存中异步压缩图片，这可能需要一些时间...");
-        for (const data of allData) {
-            for (const record of data.records) {
-                
-                await traverseAndCompress(record, stats);
-            }
-        }
-        
-        
-        console.log("压缩步骤 3/3: 正在将压缩后的数据写回数据库...");
-        await runtime.db.transaction('rw', tablesToScan, async tx => {
-            for (const data of allData) {
-                
-                await tx.table(data.tableName).bulkPut(data.records);
+        await runtime.db.transaction('rw', imageTables, async tx => {
+            for (const name of imageTables) {
+                const table = tx.table(name);
+                const changed = [];
+                for (const record of await table.toArray()) {
+                    const before = stats.compressed;
+                    await traverseAndCompress(record, stats, name);
+                    if (stats.compressed > before) changed.push(record);
+                }
+                if (changed.length) await table.bulkPut(changed);
             }
         });
-        
-        
-        
-        
 
-        
         const reduction = stats.originalSize - stats.newSize;
         const reductionPercent = stats.originalSize > 0 ? (reduction / stats.originalSize * 100).toFixed(2) : 0;
 
         await showCustomAlert(
             "Compression Complete",
-            `Scan complete.<br>Images found: ${stats.found}<br>Compressed: ${stats.compressed}<br>Skipped: ${stats.skipped}<br>Space saved: <strong>${(reduction / 1024 / 1024).toFixed(2)} MB</strong> (${reductionPercent}%).<br><br>Reload to apply all changes.`
+            `Scan complete.\nImages found: ${stats.found}\nCompressed: ${stats.compressed}\nSkipped: ${stats.skipped}\nSpace saved: ${(reduction / 1024 / 1024).toFixed(2)} MB (${reductionPercent}%).\n\nReload to apply all changes.`
         );
 
     } catch (error) {
@@ -80,20 +61,12 @@ export async function compressAllLocalImages() {
 export function calculateTotalSizeRecursive(obj, parentKey = '') {
     let totalSize = 0;
     for (const key in obj) {
-        if (obj.hasOwnProperty(key)) {
+        if (Object.hasOwn(obj, key)) {
             const value = obj[key];
             if (typeof value === 'string' && value.startsWith('data:image')) {
                 
     
-                const isExcluded = 
-            
-                    (parentKey === 'globalSettings' && (key === 'wallpaper' || key === 'cphoneWallpaper' || key === 'globalChatBackground')) ||
-            
-                    (parentKey === 'widgetData') ||
-                  
-                    (parentKey === 'settings' && key === 'background') ||
-                
-                    (parentKey === 'appIcons' || parentKey === 'cphoneAppIcons');
+                const isExcluded = excludedImage(parentKey, key);
 
                 if (!isExcluded) {
                     totalSize += value.length;
@@ -119,16 +92,11 @@ export async function displayTotalImageSize() {
 
     try {
         let totalBytes = 0;
-        const tablesToScan = [
-            'chats', 'globalSettings', 'qzoneSettings',
-            'userStickers', 'customAvatarFrames'
-        ];
-
-        for (const tableName of tablesToScan) {
+        for (const tableName of imageTables) {
             const table = runtime.db.table(tableName);
             await table.each(record => {
               
-                totalBytes += calculateTotalSizeRecursive(record);
+                totalBytes += calculateTotalSizeRecursive(record, tableName);
             });
         }
 
@@ -150,16 +118,12 @@ export async function displayTotalImageSize() {
 
 export async function traverseAndCompress(obj, stats, parentKey = '') {
     for (const key in obj) {
-        if (obj.hasOwnProperty(key)) {
+        if (Object.hasOwn(obj, key)) {
             const value = obj[key];
             if (typeof value === 'string' && value.startsWith('data:image')) {
                 
             
-                const isExcluded = 
-                    (parentKey === 'globalSettings' && (key === 'wallpaper' || key === 'cphoneWallpaper' || key === 'globalChatBackground')) ||
-                    (parentKey === 'widgetData') ||
-                    (parentKey === 'settings' && key === 'background') ||
-                    (parentKey === 'appIcons' || parentKey === 'cphoneAppIcons');
+                const isExcluded = excludedImage(parentKey, key);
 
                 if (isExcluded) {
                 
@@ -172,7 +136,7 @@ export async function traverseAndCompress(obj, stats, parentKey = '') {
 
          
                 const compressedBase64 = await compressImage(value);
-                if (compressedBase64 && compressedBase64 !== value) {
+                if (compressedBase64 && compressedBase64.length < value.length) {
                     obj[key] = compressedBase64; 
                     stats.compressed++;
                     stats.newSize += compressedBase64.length;
@@ -216,13 +180,15 @@ export function compressImage(base64Str, options = {}) {
             const canvas = document.createElement('canvas');
             canvas.width = width;
             canvas.height = height;
-            const ctx = canvas.getContext('2d');
-
-            ctx.drawImage(img, 0, 0, width, height);
-
-            const newDataUrl = canvas.toDataURL('image/jpeg', quality);
-
-            resolve(newDataUrl);
+            try {
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return resolve(base64Str);
+                ctx.drawImage(img, 0, 0, width, height);
+                const encoded = canvas.toDataURL('image/jpeg', quality);
+                resolve(encoded.startsWith('data:image/jpeg;base64,') ? encoded : base64Str);
+            } catch {
+                resolve(base64Str);
+            }
 
         };
         img.onerror = () => {

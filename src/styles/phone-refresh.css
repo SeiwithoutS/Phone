@@ -7,7 +7,9 @@
 #phone-screen.status-bar-visible :is(#main-chat-list-header, #chat-settings-screen > .header) { padding-top: calc(39px + env(safe-area-inset-top)); }
 #chat-list-screen #chat-list-bottom-nav {
   box-sizing: border-box; position: relative; inset: auto; flex: 0 0 auto; justify-content: center;
-  padding: 6px 12px max(8px, env(safe-area-inset-bottom));
+  padding-block: 6px max(8px, env(safe-area-inset-bottom));
+  padding-inline: max(12px, env(safe-area-inset-left), calc((100% - var(--phone-content-width)) / 2 + 12px))
+    max(12px, env(safe-area-inset-right), calc((100% - var(--phone-content-width)) / 2 + 12px));
   gap: 6px; background: var(--ui-raised); border-top: 1px solid var(--ui-divider);
 }
 #chat-list-bottom-nav .nav-item {
@@ -17,18 +19,26 @@
 }
 #chat-list-bottom-nav .nav-item.active { background: var(--ui-accent-soft); color: var(--ui-accent); }
 #chat-list-bottom-nav .nav-item .ui-icon { width: 20px; height: 20px; }
-#chat-list-screen > :is(#persona-view, #messages-view) { position: relative; flex: 1; min-height: 0; height: auto; overflow: auto; }
+#chat-list-screen > :is(#persona-view, #messages-view) {
+  position: relative; flex: 1; min-height: 0; height: auto; overflow: auto;
+  width: min(100%, var(--phone-content-width)); margin-inline: auto;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  box-sizing: border-box;
+}
 #chat-list-screen > :is(#persona-view, #messages-view):not(.active) { display: none; }
 #chat-list-screen > :is(#persona-view, #messages-view).active { animation: phone-panel-in 160ms ease-out both; }
 .chat-list-search {
-  display: flex; align-items: center; gap: 8px; margin: 8px 14px;
+  display: flex; flex: none; align-items: center; gap: 8px; margin: 8px 12px;
   padding: 0 12px; border-radius: 13px; background: var(--ui-canvas); color: var(--ui-muted);
 }
-.chat-list-search input { width: 100%; min-height: 36px; border: none; background: transparent; color: var(--ui-text); font: inherit; }
+.chat-list-search .ui-icon { flex-shrink: 0; }
+.chat-list-search input { width: 100%; min-width: 0; min-height: 44px; border: none; background: transparent; color: var(--ui-text); font: inherit; }
 #chat-list-screen #chat-list { padding: 0 12px 12px; background: transparent; }
 #chat-list .chat-list-item { min-height: 62px; padding: 9px 10px; border-bottom-color: var(--ui-divider); transition: background-color 150ms ease; }
 #phone-screen #chat-list .chat-list-item:hover { background: var(--ui-accent-soft); border-radius: 12px; }
-#chat-list .chat-list-item .avatar { border-radius: 14px; }
+#chat-list .chat-list-item .avatar { flex-shrink: 0; border-radius: 14px; }
+#chat-list .chat-list-item .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat-list .chat-list-item .last-msg { max-width: none; }
 .persona-tab { padding: 14px; color: var(--ui-text); }
 .persona-tab h2, .bank-app h2, #backup-screen h2 { margin: 0; font-size: 1rem; }
 .persona-picker { display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
@@ -41,7 +51,9 @@
 .persona-picker img, .persona-picker button .ui-icon { width: 36px; height: 36px; object-fit: cover; border-radius: 12px; }
 .persona-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 #chat-interface-screen #chat-input-area {
-  padding: 6px 10px max(7px, env(safe-area-inset-bottom));
+  padding-block: 6px max(7px, env(safe-area-inset-bottom));
+  padding-inline: max(10px, env(safe-area-inset-left), calc((100% - var(--phone-content-width)) / 2 + 10px))
+    max(10px, env(safe-area-inset-right), calc((100% - var(--phone-content-width)) / 2 + 10px));
   background: var(--ui-surface); border-top: 1px solid var(--ui-divider);
 }
 .chat-composer-shortcuts { display: flex; justify-content: flex-end; margin-bottom: 4px; }
@@ -52,7 +64,14 @@
 #chat-interface-screen #open-sticker-panel-btn:is(:hover, [aria-expanded=true]) { background: var(--ui-accent-soft); color: var(--ui-accent); }
 #open-sticker-panel-btn .ui-icon { width: 18px; height: 18px; }
 #chat-interface-screen #chat-input-main-row { gap: 5px; }
-#chat-interface-screen #chat-input { min-width: 0; margin: 0; border-radius: 15px; }
+#chat-interface-screen #chat-input {
+  min-width: 0; height: 2.5em; min-height: 40px; margin: 0; padding: 8px 12px;
+  border-radius: 15px; font-family: inherit; line-height: 1.4; scrollbar-width: thin;
+}
+#chat-interface-screen #chat-input:placeholder-shown { overflow-y: hidden; }
+#chat-interface-screen #chat-at-mention-popup {
+  inset-inline: max(10px, calc((100% - var(--phone-content-width)) / 2 + 10px));
+}
 #chat-interface-screen :is(#chat-plus-btn, #qq-chat-sessions-btn, #wait-reply-btn, #send-btn) {
   display: grid; place-items: center; flex: 0 0 36px; width: 36px; min-width: 36px; height: 40px; padding: 0;
   background: var(--ui-canvas); border: 0; border-radius: 12px; color: var(--ui-text); cursor: pointer;
@@ -81,6 +100,7 @@
 }
 #chat-input-actions-top .chat-plus-tool:is(:hover, :focus-visible) .ui-icon { background: var(--ui-accent-soft); color: var(--ui-accent); }
 #chat-input-actions-top .chat-plus-tool:active .ui-icon { transform: scale(.93); }
+#chat-interface-screen #chat-input-actions-top > .chat-plus-tool > span { overflow-wrap: anywhere; }
 #chat-list .last-msg, .chat-list-time { color: var(--ui-muted); }
 .chat-list-time { font-size: .72rem; white-space: nowrap; }
 #chat-list .unread-count-wrapper { display: grid; justify-items: end; gap: 4px; }
@@ -109,7 +129,7 @@
 }
 .chat-settings-identity strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
 #chat-settings-screen .chat-tabs {
-  flex: none; width: min(calc(100% - 24px), 44rem); box-sizing: border-box;
+  flex: none; width: min(calc(100% - 24px), var(--phone-content-width)); box-sizing: border-box;
   align-self: center; margin: 5px 12px 8px; border: 1px solid var(--ui-divider);
   border-radius: 999px; background: var(--ui-surface);
 }
@@ -117,9 +137,9 @@
 #chat-settings-screen .chat-tabs button[aria-pressed=true] { color: var(--ui-on-accent); background: var(--ui-accent); }
 #phone-screen #chat-settings-screen .chat-settings-body {
   flex: 1 1 0; min-height: 0; padding: 8px 12px 22px;
-  margin: 0; background: transparent; overscroll-behavior: contain;
+  margin: 0 auto; background: transparent; overscroll-behavior: contain;
 }
-.chat-settings-body > section { width: min(100%, 44rem); margin-inline: auto; }
+.chat-settings-body > section { width: min(100%, var(--phone-content-width)); margin-inline: auto; }
 .chat-settings-body > section[hidden] { display: none; }
 .chat-settings-body > section:not([hidden]) { display: grid; gap: 10px; }
 .chat-settings-body :is(section, .chat-setting-card, .chat-settings-identity) [hidden] { display: none !important; }
@@ -157,8 +177,17 @@
 .chat-identity-fields > .form-group:last-child { padding-bottom: 0; }
 .chat-identity-fields small { display: block; margin-top: 4px; color: var(--ui-muted); }
 .chat-identity-fields small + label { margin-top: 12px; }
+#search-history-screen #search-bar {
+  flex-shrink: 0;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--secondary-bg);
+}
 .chat-search-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 10rem); gap: 10px; margin-bottom: 10px; }
 .chat-search-fields input { min-width: 0; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--ui-divider); border-radius: 8px; font: inherit; background: var(--ui-surface); color: var(--ui-text); }
+@media (max-width: 400px) {
+  .chat-search-fields { grid-template-columns: minmax(0, 1fr); }
+}
 #chat-settings-screen .form-group > label { font-size: .85rem; color: var(--ui-text); }
 .chat-settings-body :is(input[type=text], input[type=number], input[type=search], textarea, select, button.select-box) {
   box-sizing: border-box; min-width: 0; width: 100%; max-width: 100%; min-height: 37px;

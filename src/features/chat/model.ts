@@ -53,6 +53,7 @@ type ChatSettings = Record<string, unknown> & {
   avatarGallery?: AvatarGallery
   aiAvatarLibrary?: { url: string }[]
   stickerCategoryIds?: Array<string | number>
+  calendarReminders?: boolean
 }
 
 export type ChatContact = StoredRow & {

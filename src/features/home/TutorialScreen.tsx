@@ -13,7 +13,7 @@ export function TutorialScreen() {
         <span style={{ width: "30px" }} />
         {" "}
       </ScreenHeader>
-      <div className="list-container" style={{ padding: "0", overflow: "hidden" }}>
+      <div className="list-container" style={{ padding: 0 }}>
         {" "}
         <article className="guide-content">
           <h2>Getting started</h2>

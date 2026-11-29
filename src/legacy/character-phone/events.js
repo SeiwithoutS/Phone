@@ -95,7 +95,7 @@ document.getElementById('char-album-grid').addEventListener('click', (e) => {
                 const description = photoItem.dataset.description;
                 
                 
-                showCustomAlert("Photo Details", description.replace(/\n/g, '<br>'));
+                showCustomAlert("Photo Details", description);
             }
         });
 
@@ -107,7 +107,7 @@ document.getElementById('char-product-grid').addEventListener('click', (e) => {
             const item = e.target.closest('.char-product-item');
             if (item && item.dataset.reason) {
                 const reason = item.dataset.reason;
-                showCustomAlert("Character’s thoughts…", reason.replace(/\n/g, '<br>'));
+                showCustomAlert("Character’s thoughts…", reason);
             }
         });
 

@@ -1,66 +1,12 @@
-import { appendMessage } from './conversation.js'
 import { renderChatList } from './list.js'
 import { exitSelectionMode } from './messages.js'
 import { showCustomAlert, showCustomConfirm } from '../dialogs/dialogs.js'
-import { captureScreenshot } from '../../runtime/dependencies'
+import { downloadChatScreenshot } from '../../features/chat/screenshot'
 import { runtime } from '../runtime/state.js'
 import { handleEditStatusClick } from '../calls/calls.js'
 import { updateMusicProgressBar } from '../music/lyrics.js'
 import { deleteTrack, handleChangeAlbumArt, playSong, updatePlayerUI } from '../music/player.js'
 import { handleManualLrcImport } from '../music/search.js'
-
-export function openShareLinkModal() {
-            if (!runtime.state.activeChatId) return;
-        
-            
-            document.getElementById('link-title-input').value = '';
-            document.getElementById('link-description-input').value = '';
-            document.getElementById('link-source-input').value = '';
-            document.getElementById('link-content-input').value = '';
-        
-            
-            document.getElementById('share-link-modal').classList.add('visible');
-        }
-
-export async function sendUserLinkShare() {
-            if (!runtime.state.activeChatId) return;
-        
-            const title = document.getElementById('link-title-input').value.trim();
-            if (!title) {
-                alert("Enter a title.");
-                return;
-            }
-        
-            const description = document.getElementById('link-description-input').value.trim();
-            const sourceName = document.getElementById('link-source-input').value.trim();
-            const content = document.getElementById('link-content-input').value.trim();
-        
-            const chat = runtime.state.chats[runtime.state.activeChatId];
-            
-            
-            const linkMessage = {
-                role: 'user', 
-                type: 'share_link',
-                timestamp: Date.now(),
-                title: title,
-                description: description,
-                source_name: sourceName,
-                content: content,
-                
-                thumbnail_url: null 
-            };
-        
-            
-            chat.history.push(linkMessage);
-            await runtime.db.chats.put(chat);
-        
-            
-            appendMessage(linkMessage, chat);
-            renderChatList();
-        
-            
-            document.getElementById('share-link-modal').classList.remove('visible');
-        }
 
 export function filterVisiblePostsForAI(allPosts, viewerChat) {
     if (!viewerChat || !viewerChat.id) return [];
@@ -163,129 +109,27 @@ export function parseLRC(lrcContent) {
 }
 
 export async function handleLongScreenshot() {
-            if (runtime.selectedMessages.size === 0) return;
-            const chat = runtime.state.chats[runtime.state.activeChatId];
-            if (!chat) return;
-        
-            
-            const screenshotBtn = document.getElementById('selection-screenshot-btn');
-            const originalBtnText = screenshotBtn.textContent;
-            screenshotBtn.textContent = "Generating...";
-            screenshotBtn.disabled = true;
-        
-            
-            const screenshotContainer = document.createElement('div');
-            const phoneScreen = document.getElementById('phone-screen');
-            screenshotContainer.style.width = phoneScreen.offsetWidth + 'px';
-            screenshotContainer.style.position = 'absolute';
-            screenshotContainer.style.top = '-9999px';
-            screenshotContainer.style.left = '-9999px';
-            screenshotContainer.style.display = 'flex';
-            screenshotContainer.style.flexDirection = 'column';
-            screenshotContainer.style.height = 'auto';
-            
-            const chatScreen = document.getElementById('chat-interface-screen');
-            screenshotContainer.style.backgroundImage = chatScreen.style.backgroundImage;
-            screenshotContainer.style.backgroundColor = chatScreen.style.backgroundColor || (document.getElementById('phone-screen').classList.contains('dark-mode') ? '#000000' : '#f0f2f5');
-        
-            const tempStyle = document.createElement('style');
-            tempStyle.innerHTML = `
-                .message-bubble.selected::after { display: none !important; }
-                .cloned-header .default-controls { display: flex !important; justify-content: space-between; align-items: center; width: 100%; }
-                .cloned-header .selection-controls { display: none !important; }
-            `;
-            document.head.appendChild(tempStyle);
-        
-            try {
-                
-                const header = chatScreen.querySelector('.header').cloneNode(true);
-                header.classList.add('cloned-header');
-                
-                
-                
-                const messagesContainer = document.createElement('div');
-                const originalMessagesContainer = document.getElementById('chat-messages');
-        
-                
-                messagesContainer.style.display = 'flex';
-                messagesContainer.style.flexDirection = 'column';
-                messagesContainer.style.gap = '20px'; 
-                messagesContainer.style.padding = '10px 15px 20px 15px'; 
-                messagesContainer.style.width = '100%';
-                messagesContainer.style.boxSizing = 'border-box';
-        
-                
-                messagesContainer.dataset.theme = originalMessagesContainer.dataset.theme;
-                messagesContainer.style.setProperty('--chat-font-size', originalMessagesContainer.style.getPropertyValue('--chat-font-size'));
-                
-        
-                const inputArea = chatScreen.querySelector('#chat-input-area').cloneNode(true);
-        
-                const sortedTimestamps = [...runtime.selectedMessages].sort((a, b) => a - b);
-                sortedTimestamps.forEach(timestamp => {
-                    
-                    const originalBubble = document.querySelector(`.message-bubble[data-timestamp="${timestamp}"]`);
-                    if (originalBubble) {
-                        const originalWrapper = originalBubble.closest('.message-wrapper');
-                        if (originalWrapper) {
-                            messagesContainer.appendChild(originalWrapper.cloneNode(true));
-                        }
-                    }
-                });
-        
-                screenshotContainer.appendChild(header);
-                screenshotContainer.appendChild(messagesContainer);
-                screenshotContainer.appendChild(inputArea);
-                document.body.appendChild(screenshotContainer);
-                
-                
-                const images = Array.from(screenshotContainer.getElementsByTagName('img'));
-                const imageLoadPromises = images.map(img => new Promise((resolve, reject) => {
-                    if (img.src.startsWith('data:')) {
-                        resolve();
-                        return;
-                    }
-                    const newImg = new Image();
-                    newImg.crossOrigin = 'anonymous';
-                    newImg.onload = resolve;
-                    newImg.onerror = resolve; 
-                    newImg.src = img.src;
-                }));
-                
-                await Promise.all(imageLoadPromises);
-        
-                
-                const canvas = await captureScreenshot(screenshotContainer, {
-                    allowTaint: true,
-                    useCORS: true,
-                    backgroundColor: null,
-                    scale: window.devicePixelRatio || 2,
-                });
-        
-                
-                canvas.toBlob(function(blob) {
-                    const url = URL.createObjectURL(blob);
-                    const link = document.createElement('a');
-                    link.download = `EPhone-长截图-${chat.name}-${Date.now()}.png`;
-                    link.href = url;
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                    URL.revokeObjectURL(url);
-                }, 'image/png');
-        
-            } catch (error) {
-                console.error('长截图生成失败:', error);
-                await showCustomAlert("Generation Failed", "Could not generate the screenshot.");
-            } finally {
-                
-                document.body.removeChild(screenshotContainer);
-                document.head.removeChild(tempStyle);
-                screenshotBtn.textContent = originalBtnText;
-                screenshotBtn.disabled = false;
-                exitSelectionMode(); 
-            }
-        }
+    const chat = runtime.state.chats[runtime.state.activeChatId];
+    const button = document.getElementById('selection-screenshot-btn');
+    if (!chat || !runtime.selectedMessages.size || button.disabled) return;
+    const originalText = button.textContent;
+    button.textContent = 'Generating…';
+    button.setAttribute('aria-busy', 'true');
+    button.disabled = true;
+    const selected = new Set(runtime.selectedMessages);
+
+    try {
+        await downloadChatScreenshot(chat.name, selected);
+        if (runtime.state.activeChatId === chat.id) exitSelectionMode();
+    } catch (error) {
+        console.error('Could not export a chat screenshot:', error);
+        await showCustomAlert('Could not export screenshot', error.message || 'Try selecting fewer messages.');
+    } finally {
+        button.textContent = originalText;
+        button.removeAttribute('aria-busy');
+        button.disabled = runtime.selectedMessages.size === 0;
+    }
+}
 
 export function bindChatSharing() {
   document.getElementById('chat-header-status').addEventListener('click', handleEditStatusClick);

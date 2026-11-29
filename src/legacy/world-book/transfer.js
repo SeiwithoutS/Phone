@@ -1,4 +1,3 @@
-import { escapeHtml } from '../../runtime/files'
 import { importPromptCollection } from './collection-actions.js'
 import { showCustomAlert, showCustomConfirm, showCustomPrompt } from '../dialogs/dialogs.js'
 import { renderWorldBookScreen } from './books.js'
@@ -32,7 +31,7 @@ export async function handleWorldBookImport(file) {
         
             } catch (error) {
                 console.error("导入世界书时出错:", error);
-                await showCustomAlert("Import Failed", `Could not read or apply the file: ${escapeHtml(String(error.message))}`);
+                await showCustomAlert("Import Failed", `Could not read or apply the file: ${String(error.message)}`);
             }
         }
 
@@ -75,7 +74,7 @@ export async function importTavernWorldBook(tavernData, fileName) {
             runtime.state.worldBooks.push(newWorldBook); 
             await renderWorldBookScreen(); 
         
-            await showCustomAlert("Import Complete", `Imported “${escapeHtml(newBookName)}” from SillyTavern.`);
+            await showCustomAlert("Import Complete", `Imported “${newBookName}” from SillyTavern.`);
         }
 
 export async function exportWorldBooks() {
@@ -109,7 +108,7 @@ export async function exportWorldBooks() {
         
             } catch (error) {
                 console.error("导出世界书时出错:", error);
-                await showCustomAlert("Export Failed", `An error occurred: ${escapeHtml(String(error.message))}`);
+                await showCustomAlert("Export Failed", `An error occurred: ${String(error.message)}`);
             }
         }
 
@@ -144,6 +143,6 @@ export async function importWorldBooks(data) {
         
             } catch (error) {
                 console.error("导入世界书时出错:", error);
-                await showCustomAlert("Import Failed", `Could not read or apply the file: ${escapeHtml(String(error.message))}`);
+                await showCustomAlert("Import Failed", `Could not read or apply the file: ${String(error.message)}`);
             }
         }

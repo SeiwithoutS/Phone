@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useContext, useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { enterSelectionMode } from '../../legacy/chat/messages.js'
 import { closeStickerPicker } from '../../legacy/stickers/stickers.js'
 import { ChatTodoDialog } from './ChatTodoDialog'
 import { ChatSessions } from './ChatSessions'
-import { useNavigate } from 'react-router-dom'
+import { ChatCalendarDialog } from '../calendar/ChatCalendarDialog'
 import { screenPaths, showScreen } from '../../app/routes'
 import { runtime } from '../../legacy/runtime/state.js'
-import { BackButton, FilePicker, Screen, ScreenHeader } from '../../components/phone'
+import { BackButton, FilePicker, Screen, ScreenContext, ScreenHeader } from '../../components/phone'
 import { Icon, IconButton } from '../../components/icons'
 import type { IconName } from '../../components/icons'
+import type { LocalDatabase } from '../../storage/database'
+import { BookReadingDialog } from '../reading/BookReadingDialog'
+import { shareReadingBook } from '../reading/share'
+import { triggerAiResponse } from '../../legacy/chat/ai.js'
 
 const chatTools = [
   ['transfer-btn', 'bank', 'Transfer'],
@@ -23,86 +27,45 @@ const chatTools = [
   ['send-waimai-request-btn', 'bag', 'Request payment'],
   ['video-call-btn', 'video', 'Video call'],
   ['group-video-call-btn', 'users', 'Group call'],
-  ['share-link-btn', 'link', 'Share link'],
-  ['gomoku-btn', 'game', 'Gomoku'],
   ['pat-btn', 'heart', 'Nudge'],
   ['show-announcement-board-btn', 'bell', 'Announcements'],
-  ['read-together-btn', 'book', 'Read together'],
 ] as const satisfies readonly (readonly [string, IconName, string])[]
 
-export function ChatInterfaceScreen() {
+export function ChatInterfaceScreen({ database }: { database?: LocalDatabase }) {
+  const active = useContext(ScreenContext) === 'chat-interface-screen'
   const navigate = useNavigate()
   const { key } = useLocation()
   const [toolsOpen, setToolsOpen] = useState(false)
+  const [readingChat, setReadingChat] = useState<string>()
+  const [calendarChat, setCalendarChat] = useState<string>()
   const [todoOpen, setTodoOpen] = useState(false)
-  useEffect(() => { setToolsOpen(false); setTodoOpen(false); closeStickerPicker() }, [key])
+  useEffect(() => {
+    setToolsOpen(false)
+    setTodoOpen(false)
+    setReadingChat(undefined)
+    setCalendarChat(undefined)
+    closeStickerPicker()
+  }, [key])
   return (
     <Screen id="chat-interface-screen">
-      <div id="gomoku-overlay">
-        <div id="gomoku-content-wrapper">
-          {" "}
-          <canvas id="gomoku-board" />
-          <div id="gomoku-controls">
-            {" "}
-            <button id="close-gomoku-btn" type="button">Hide Board</button>
-            {" "}
-          </div>
-        </div>
-      </div>
-      <div id="reading-overlay">
-        <div id="reading-restore-btn" style={{ display: "none" }}>{"📖"}</div>
-        <div id="reading-window">
-          <div className="reading-header">
-            {" "}
-            <span id="reading-title">No book selected</span>
-            <div className="reading-controls">
-              {" "}
-              <button id="minimize-reading-btn" title="Minimize" style={{ fontSize: "1.25rem", lineHeight: "1" }} type="button" aria-label="Minimize">
-                {" "}
-                <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                </svg>
-                {" "}
-              </button>
-              {" "}
-              <button id="open-reading-library-btn" title="Open Library" style={{ fontSize: "1.375rem", lineHeight: "1" }} type="button" aria-label="Open Library">
-                {" "}
-                <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="3" y1="12" x2="21" y2="12" />
-                  <line x1="3" y1="6" x2="21" y2="6" />
-                  <line x1="3" y1="18" x2="21" y2="18" />
-                </svg>
-              </button>
-              {" "}
-              <button id="close-reading-btn" title="Close" type="button" aria-label="Close">
-                {" "}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-                {" "}
-              </button>
-            </div>
-          </div>
-          <div id="reading-content">
-            <p>
-              {"Select Import"}
-              <br />
-              {"to load a book from a local .txt file or a URL."}
-            </p>
-          </div>
-          <div className="reading-footer">
-            {" "}
-            <button id="prev-page-btn" type="button">Previous Page</button>
-            {" "}
-            <span id="page-indicator">0 / 0</span>
-            {" "}
-            <button id="next-page-btn" type="button">Next Page</button>
-            {" "}
-          </div>
-        </div>
-      </div>
-      <FilePicker id="book-upload-input" accept=".txt, text/plain" />
+      {active && calendarChat && database && <ChatCalendarDialog key={key} database={database} chatId={calendarChat}
+        onClose={() => setCalendarChat(undefined)} onOpenCalendar={() => {
+          setCalendarChat(undefined)
+          showScreen('calendar-screen', { from: 'chat' })
+        }} />}
+      {active && readingChat && database && <BookReadingDialog key={key} database={database}
+        onClose={() => setReadingChat(undefined)}
+        onOpenBook={() => {
+          setReadingChat(undefined)
+          showScreen('book-screen', { from: 'chat' })
+        }}
+        onShare={async (book, passage) => {
+          await shareReadingBook(readingChat, book, passage)
+          setReadingChat(undefined)
+          if (runtime.state.activeChatId === readingChat && document.getElementById('chat-interface-screen')?.classList.contains('active')) {
+            void triggerAiResponse()
+          }
+        }} />}
       <ScreenHeader>
         <div className="default-controls">
           {" "}
@@ -122,6 +85,11 @@ export function ChatInterfaceScreen() {
           </div>
           <div className="header-actions">
             {" "}
+            <IconButton icon="calendar" id="open-chat-calendar-btn" label="Calendar" aria-haspopup="dialog" onClick={() => {
+              setToolsOpen(false)
+              closeStickerPicker()
+              setCalendarChat(runtime.state.activeChatId ?? undefined)
+            }} />
             <IconButton icon="music" id="listen-together-btn" label="Listen Together" />
             {" "}
             <IconButton icon="settings" id="chat-settings-btn" label="Chat Settings" />
@@ -130,12 +98,12 @@ export function ChatInterfaceScreen() {
         </div>
         <div className="selection-controls">
           {" "}
-          <span id="selection-cancel-btn">Cancel</span>
+          <button id="selection-cancel-btn" type="button">Cancel</button>
           {" "}
           <span id="selection-count" />
           <div className="header-actions">
             {" "}
-            <span id="selection-screenshot-btn" className="action-btn">Long Screenshot</span>
+            <button id="selection-screenshot-btn" className="action-btn" type="button" disabled>Long Screenshot</button>
             {" "}
             {" "}
             <span id="selection-share-btn" className="action-btn">Share</span>
@@ -188,7 +156,7 @@ export function ChatInterfaceScreen() {
               setToolsOpen(open => !open)
             }} />
           <ChatSessions onOpen={() => setToolsOpen(false)} />
-          <textarea id="chat-input" rows={1} onFocus={() => setToolsOpen(false)} placeholder={"Type a message…"} />
+          <textarea id="chat-input" rows={1} onFocus={() => setToolsOpen(false)} aria-label="Message" placeholder="Message…" />
           <div id="input-actions-wrapper">
             {" "}
             <button id="wait-reply-btn" title="Generate Reply" type="button" aria-label="Generate Reply">
@@ -206,14 +174,25 @@ export function ChatInterfaceScreen() {
           {chatTools.map(([id, icon, label]) => <button key={id} id={id} className="chat-action-icon-btn action-button chat-plus-tool" type="button">
             <Icon name={icon} /><span>{label}</span>
           </button>)}
+          <button type="button" id="read-together-btn" className="chat-action-icon-btn chat-plus-tool" onClick={() => {
+            if (runtime.state.activeChatId) setReadingChat(runtime.state.activeChatId)
+          }}><Icon name="book" /><span>Read together</span></button>
           <button type="button" id="chat-market-tool" className="chat-action-icon-btn chat-plus-tool" onClick={() =>
             showScreen('market-screen', { from: 'chat', chatId: runtime.state.activeChatId ?? undefined, food: true })}>
             <Icon name="bag" /><span>Order delivery</span>
           </button>
           <button type="button" id="chat-screenshot-tool" className="chat-action-icon-btn chat-plus-tool" onClick={() => {
-            const last = [...document.querySelectorAll<HTMLElement>('#chat-messages .message-bubble[data-timestamp]')].at(-1)
-            if (last?.dataset.timestamp) enterSelectionMode(Number(last.dataset.timestamp))
-            else document.getElementById('chat-tool-notice')!.textContent = 'Send a message before taking a screenshot.'
+            const messages = document.getElementById('chat-messages')
+            if (!messages) return
+            const viewport = messages.getBoundingClientRect()
+            const bubbles = Array.from(messages.querySelectorAll<HTMLElement>('.message-bubble[data-timestamp]'))
+            const last = bubbles.reverse().find(bubble => {
+              const box = bubble.getBoundingClientRect()
+              return box.height > 0 && box.top < viewport.bottom && box.bottom > viewport.top
+            })
+            if (last) enterSelectionMode(Number(last.dataset.timestamp))
+            else document.getElementById('chat-tool-notice')!.textContent = bubbles.length
+              ? 'Scroll to a message before taking a screenshot.' : 'Send a message before taking a screenshot.'
           }}><Icon name="camera" /><span>Screenshot</span></button>
           <button type="button" id="chat-todo-tool" className="chat-action-icon-btn chat-plus-tool" onClick={() => setTodoOpen(true)}>
             <Icon name="list" /><span>To-do list</span>
@@ -229,7 +208,11 @@ export function ChatInterfaceScreen() {
           <IconButton icon="close" id="close-sticker-panel-btn" label="Close sticker picker" />
           <span className="title">Stickers</span>
           <div className="sticker-picker-tools">
-            <IconButton icon="upload" id="upload-sticker-btn" label="Quick upload sticker" />
+            <IconButton icon="upload" id="upload-sticker-btn" label="Quick upload sticker" onClick={() => {
+              closeStickerPicker()
+              showScreen('sticker-library-screen', { stickerChatId: runtime.state.activeChatId ?? undefined,
+                stickerTab: 'device', stickerFolderKey: runtime.activeStickerCategoryId })
+            }} />
             <IconButton icon="folder" label="Manage sticker library" onClick={() => {
               closeStickerPicker()
               showScreen('sticker-library-screen', { stickerChatId: runtime.state.activeChatId ?? undefined })
@@ -243,8 +226,6 @@ export function ChatInterfaceScreen() {
         </div>
         <div id="sticker-grid" />
       </div>
-      {" "}
-      <FilePicker id="sticker-upload-input" accept="image/*" />
       {" "}
       <FilePicker id="image-upload-input" accept="image/*" />
       <div id="music-player-overlay">

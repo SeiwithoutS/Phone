@@ -1,5 +1,5 @@
 import { escapeHtml, imageSource } from '../../runtime/files'
-import { getDisplayNameByOriginalName } from '../chat/groups.js'
+import { postReactions, renderOriginalPostContent } from './post-content.js'
 import { parseMarkdown } from '../rendering/markup.js'
 import { runtime } from '../runtime/state.js'
 
@@ -34,83 +34,11 @@ export function displayFilteredFavorites(items) {
                         authorNickname = runtime.state.chats[post.authorId].name;
                     }
         
-                    headerHtml = `<img src="${authorAvatar}" class="avatar"><div class="info"><div class="name">${authorNickname}</div></div>`;
+                    headerHtml = `<img src="${escapeHtml(authorAvatar)}" class="avatar"><div class="info"><div class="name">${escapeHtml(authorNickname)}</div></div>`;
                     
-                    const publicTextHtml = post.publicText ? `<div class="post-content">${post.publicText.replace(/\n/g, '<br>')}</div>` : '';
-                    if (post.type === 'shuoshuo') {
-                        contentHtml = `<div class="post-content">${post.content.replace(/\n/g, '<br>')}</div>`;
-                    } else if (post.type === 'image_post' && post.imageUrl) {
-    const postImageUrl = runtime.state.globalSettings.enableAiDrawing && post.image_prompt ? `https://image.pollinations.ai/prompt/${post.image_prompt}` : 'https://i.postimg.cc/KYr2qRCK/1.jpg';
-    contentHtml = publicTextHtml ? `${publicTextHtml}<div style="margin-top:10px;"><img src="${postImageUrl}" class="chat-image"></div>` : `<img src="${postImageUrl}" class="chat-image">`;
-} else if (post.type === 'text_image') {
-    const postImageUrl = runtime.state.globalSettings.enableAiDrawing && post.image_prompt ? `https://image.pollinations.ai/prompt/${post.image_prompt}` : 'https://i.postimg.cc/KYr2qRCK/1.jpg';
-    contentHtml = publicTextHtml ? `${publicTextHtml}<div style="margin-top:10px;"><img src="${postImageUrl}" class="chat-image" style="cursor: pointer;" data-hidden-text="${post.hiddenContent}"></div>` : `<img src="${postImageUrl}" class="chat-image" style="cursor: pointer;" data-hidden-text="${post.hiddenContent}">`;
-                    }
-        
-                    
-                    
-                    
-                    let likesHtml = '';
-                    
-                    if (post.likes && post.likes.length > 0) {
-                        
-                        likesHtml = `
-                            <div class="post-likes-section">
-                                <svg class="like-icon" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                                <span>${post.likes.join('、')} 觉得很赞</span>
-                            </div>`;
-                    }
-        
-                    
-        
-        let commentsHtml = '';
-        if (post.comments && post.comments.length > 0) {
-            commentsHtml = '<div class="post-comments-container">';
-            post.comments.forEach((comment, index) => {
-                
-                if (typeof comment === 'object' && comment !== null && comment.commenterName) {
-                    
-                    const commenterOriginalName = comment.commenterName;
-                    const commenterDisplayName = getDisplayNameByOriginalName(commenterOriginalName);
-                    
-                    let innerCommentContent;
-                    if (runtime.STICKER_REGEX.test(comment.text)) {
-                        innerCommentContent = `<img src="${comment.text}" class="comment-sticker" alt="sticker">`;
-                    } else {
-                        innerCommentContent = comment.text;
-                    }
-        
-                    let commentLineHtml = '';
-                    if (comment.replyTo) {
-                        const repliedToDisplayName = getDisplayNameByOriginalName(comment.replyTo);
-                        commentLineHtml = `<span class="commenter-name">${commenterDisplayName}</span> Response <span class="commenter-name">${repliedToDisplayName}</span>: ${innerCommentContent}`;
-                    } else {
-                        commentLineHtml = `<span class="commenter-name">${commenterDisplayName}</span>: ${innerCommentContent}`;
-                    }
-                    
-                    commentsHtml += `<div class="comment-item" data-post-id="${post.id}" data-commenter-original-name="${commenterOriginalName}" data-commenter-display-name="${commenterDisplayName}">
-                                        <div class="comment-text">${commentLineHtml}</div>
-                                        <span class="comment-delete-btn" data-comment-index="${index}">×</span>
-                                     </div>`;
-        
-                } else {
-                    
-                    
-                    commentsHtml += `<div class="legacy-comment-item">
-                                        <span class="comment-text">${String(comment)}</span>
-                                     </div>`;
-                }
-            });
-            commentsHtml += '</div>';
-        }
-          
-        
-                    
-                    footerHtml = `${likesHtml}${commentsHtml}`;
-                    
-                    
-        
-        } else if (item.type === 'chat_message') {
+                    contentHtml = renderOriginalPostContent(post);
+                    footerHtml = postReactions(post);
+                } else if (item.type === 'chat_message') {
             const msg = item.content;
             const chat = runtime.state.chats[item.chatId];
             if (!chat) continue; 
@@ -141,20 +69,20 @@ export function displayFilteredFavorites(items) {
             }
         
             
-            headerHtml = `<img src="${senderAvatar}" class="avatar"><div class="info"><div class="name">${senderName}</div></div>`;
+            headerHtml = `<img src="${escapeHtml(senderAvatar)}" class="avatar"><div class="info"><div class="name">${escapeHtml(senderName)}</div></div>`;
             
             if (typeof msg.content === 'string' && runtime.STICKER_REGEX.test(msg.content)) {
-                contentHtml = `<img src="${msg.content}" class="sticker-image" style="max-width: 80px; max-height: 80px;">`;
+                contentHtml = `<img src="${escapeHtml(msg.content)}" class="sticker-image" style="max-width: 80px; max-height: 80px;">`;
             } else if (Array.isArray(msg.content) && msg.content[0]?.type === 'image_url') {
-                contentHtml = `<img src="${msg.content[0].image_url.url}" class="chat-image">`;
+                contentHtml = `<img src="${escapeHtml(msg.content[0].image_url.url)}" class="chat-image">`;
             } else {
-                contentHtml = String(msg.content || '').replace(/\n/g, '<br>');
+                contentHtml = escapeHtml(msg.content).replace(/\n/g, '<br>');
             }
         }
                       
         else if (item.type === 'char_diary') {
             const diary = item.content;
-            sourceText = `来自 ${escapeHtml(String(diary.characterName ?? ''))} 的日记`;
+            sourceText = `来自 ${diary.characterName ?? ''} 的日记`;
 
             const charChat = runtime.state.chats[diary.characterId];
             const authorAvatar = charChat ? charChat.settings.aiAvatar : runtime.defaultAvatar;
@@ -164,7 +92,7 @@ export function displayFilteredFavorites(items) {
             
             const fullDiaryContent = diary.content || '';
             
-            const formattedContent = parseMarkdown(escapeHtml(String(fullDiaryContent))).replace(/\n/g, '<br>');
+            const formattedContent = parseMarkdown(fullDiaryContent).replace(/\n/g, '<br>');
 
             
             contentHtml = `
@@ -180,12 +108,12 @@ export function displayFilteredFavorites(items) {
         const charChat = runtime.state.chats[article.characterId];
         const authorAvatar = charChat ? charChat.settings.aiAvatar : runtime.defaultAvatar;
         
-        headerHtml = `<img src="${authorAvatar}" class="avatar"><div class="info"><div class="name">${article.characterName}</div></div>`;
+        headerHtml = `<img src="${escapeHtml(authorAvatar)}" class="avatar"><div class="info"><div class="name">${escapeHtml(article.characterName)}</div></div>`;
         
         
         contentHtml = `
-            <span class="diary-title">${article.title}</span>
-            <div class="memo-content-preview">${(article.content || '').replace(/\n/g, '<br>')}</div>
+            <span class="diary-title">${escapeHtml(article.title)}</span>
+            <div class="memo-content-preview">${escapeHtml(article.content).replace(/\n/g, '<br>')}</div>
         `;
     }
 
@@ -196,18 +124,18 @@ else if (item.type === 'char_memo') {
     const charChat = runtime.state.chats[memo.characterId];
     const authorAvatar = charChat ? charChat.settings.aiAvatar : runtime.defaultAvatar;
     
-    headerHtml = `<img src="${authorAvatar}" class="avatar"><div class="info"><div class="name">${memo.characterName}</div></div>`;
+    headerHtml = `<img src="${escapeHtml(authorAvatar)}" class="avatar"><div class="info"><div class="name">${escapeHtml(memo.characterName)}</div></div>`;
     
     
     contentHtml = `
-        <span class="memo-title">${memo.title}</span>
-        <div class="memo-content-preview">${memo.content.replace(/\n/g, '<br>')}</div>
+        <span class="memo-title">${escapeHtml(memo.title)}</span>
+        <div class="memo-content-preview">${escapeHtml(memo.content).replace(/\n/g, '<br>')}</div>
     `;
 }
 
                 
                 card.innerHTML = `
-                    <div class="fav-card-header">${headerHtml}<div class="source">${sourceText}</div></div>
+                    <div class="fav-card-header">${headerHtml}<div class="source">${escapeHtml(sourceText)}</div></div>
                     <div class="fav-card-content">${contentHtml}</div>
                     ${footerHtml}`; 
                     

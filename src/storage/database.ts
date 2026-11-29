@@ -2,6 +2,7 @@ import type { Snapshot, StoredRow, TableData, TableName } from '../../shared/sto
 import { decodePortable, encodePortable } from './portable'
 import { schema } from '../../shared/storage'
 import { Table } from './table'
+import { activeTabId } from './tab'
 import { normalizeWorldInfo } from '../features/world-book/model'
 
 const names = Object.keys(schema) as TableName[]
@@ -36,9 +37,16 @@ async function readLegacyTables(): Promise<Partial<Record<TableName, StoredRow[]
 function exchange(method: 'GET'): Promise<Snapshot>
 function exchange(method: 'PATCH', body: unknown): Promise<{ revision: number }>
 async function exchange(method: 'GET' | 'PATCH', body?: unknown) {
+  const headers = new Headers()
+  if (method === 'PATCH') {
+    const tab = activeTabId()
+    if (!tab) throw new Error('This tab is no longer connected. Reload this tab to use EPhone.')
+    headers.set('Content-Type', 'application/json')
+    headers.set('X-EPhone-Tab', tab)
+  }
   const response = await fetch('/api/storage', {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
   }).catch(error => {
@@ -76,6 +84,7 @@ export class LocalDatabase {
   #revision: number
   #data: Record<TableName, TableData>
   #queue: Promise<unknown> = Promise.resolve()
+  #pending = new Set<Promise<unknown>>()
 
   constructor({ revision, tables }: Snapshot) {
     this.#revision = revision
@@ -117,10 +126,15 @@ export class LocalDatabase {
       for (const [name, table] of changed) this.#data[name] = table
       return result
     })
+    this.#pending.add(save)
     this.#queue = save.catch(error => {
       window.dispatchEvent(new CustomEvent('eephone:storage-error', { detail: error.message }))
-    })
+    }).finally(() => this.#pending.delete(save))
     return save
+  }
+
+  async waitForPendingWrites() {
+    await Promise.all(this.#pending)
   }
 
   getPreference(key: string) {

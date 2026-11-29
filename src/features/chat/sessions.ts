@@ -5,6 +5,7 @@ import { cancelReplyMode } from '../../legacy/chat/attachments.js'
 import { exitSelectionMode } from '../../legacy/chat/messages.js'
 import { openingMessage } from '../characters/characters'
 import { formatChatActionNotice } from './action-notices'
+import { loadComposerDraft, saveComposerDraft } from './composer-draft'
 import { removeBubbles, trimReplyTurns } from './reply-turns'
 import type { ChatMessage, ChatSession } from './model'
 
@@ -212,8 +213,10 @@ export async function changeSession(chat: Chat, action: SessionAction) {
       exitSelectionMode()
       cancelReplyMode()
       if (controls.chatInput) {
-        controls.chatInput.value = next.composerDraft ?? ''
+        const draft = loadComposerDraft(chat.id, next.id) ?? next.composerDraft ?? ''
+        controls.chatInput.value = draft
         controls.chatInput.style.height = 'auto'
+        saveComposerDraft(chat.id, next.id, draft)
       }
       rerenderConversation(chat)
     } else void renderChatList()
