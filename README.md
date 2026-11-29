@@ -7,10 +7,10 @@ Sticker Studio soạn bộ sticker cho nhánh `stickers`. Sau khi đăng thay đ
 Cần Node.js 22 trở lên. Trong thư mục nhánh `stickers`, chạy:
 
 ```sh
-node studio/server.mjs
+bash start.sh
 ```
 
-Mở [Sticker Studio](http://127.0.0.1:8021) trên cùng thiết bị. Trên Android, chạy lệnh trong Termux và giữ Termux mở.
+Mở [Sticker Studio](http://127.0.0.1:8021) trên cùng thiết bị. Trên Android, chạy lệnh trong Termux. Trên Windows, chạy bằng Git Bash hoặc dùng `node studio/server.mjs` trong PowerShell hay Command Prompt. Nhấn **Ctrl+C** trong terminal đang chạy để tắt Studio.
 
 1. Chọn **Bộ sticker mới**, đặt tên và kiểm tra mã thư mục được đề xuất.
 2. Chọn nhiều ảnh hoặc kéo thả. Thêm ảnh bìa, đổi màu thư mục và sửa tên từng sticker ngay dưới ảnh.

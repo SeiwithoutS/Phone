@@ -73,4 +73,11 @@ const server = createServer(async (request, response) => {
   }
 })
 
+server.on('error', error => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Cổng ${port} đang được dùng. Nếu Sticker Studio đã mở, truy cập http://127.0.0.1:${port}.`)
+  } else console.error(`Không thể mở Sticker Studio: ${error.message}`)
+  process.exitCode = 1
+})
+
 server.listen(port, '127.0.0.1', () => console.info(`Sticker Studio đang chạy tại http://127.0.0.1:${port}`))
