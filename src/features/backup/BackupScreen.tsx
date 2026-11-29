@@ -4,27 +4,15 @@ import { Icon, IconButton } from '../../components/icons'
 import { showScreen } from '../../app/routes'
 import type { LocalDatabase } from '../../storage/database'
 import { schema } from '../../../shared/storage'
+import { backupGroups } from '../../../shared/backup'
 import type { TableName } from '../../../shared/storage'
 import { handleSmartImport } from '../../legacy/backup/backup.js'
 
-const categories = {
-  'Chats and contacts': ['chats', 'qzoneGroups', 'memories', 'callRecords', 'npcs'],
-  'Personas': ['personaPresets'],
-  'World Info and prompts': ['lorebooks', 'worldBooks', 'worldBookCategories', 'presets', 'presetCategories'],
-  'Social and albums': ['socialPosts', 'socialProfiles', 'socialNotifications', 'qzonePosts', 'qzoneSettings', 'qzoneAlbums', 'qzonePhotos', 'favorites'],
-  'Stickers and frames': ['userStickers', 'stickerCategories', 'customAvatarFrames'],
-  'Home and appearance': ['homeWidgets', 'appearancePresets', 'globalSettings'],
-  'Shopping': ['shoppingProducts', 'shoppingCategories'],
-  'Bank and orders': ['bankAccounts', 'bankTransfers', 'marketOrders'],
-  'Music and reading': ['musicLibrary', 'readingLibrary', 'readingSettings'],
-  'Calendar': ['calendarEvents', 'calendarSettings'],
-  'API and device settings': ['apiConfig', 'apiPresets', 'deviceSettings'],
-} as const satisfies Record<string, readonly TableName[]>
-const groups = Object.entries(categories)
+const groupIds = backupGroups.map(([id]) => id)
 
 export function BackupScreen({ database }: { database?: LocalDatabase }) {
   const active = useContext(ScreenContext) === 'backup-screen'
-  const [selected, setSelected] = useState<string[]>(Object.keys(categories))
+  const [selected, setSelected] = useState(groupIds)
   const [counts, setCounts] = useState<Partial<Record<TableName, number>>>({})
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -40,7 +28,7 @@ export function BackupScreen({ database }: { database?: LocalDatabase }) {
   }, [database, active])
 
   async function download() {
-    const names = groups.flatMap(([label, tables]) => selected.includes(label) ? [...tables] : [])
+    const names = backupGroups.flatMap(([id, , tables]) => selected.includes(id) ? [...tables] : [])
     if (!database || !names.length) return
     setBusy(true)
     setNotice('')
@@ -70,15 +58,15 @@ export function BackupScreen({ database }: { database?: LocalDatabase }) {
       <section className="phone-app-card">
         <div className="bank-row"><h2>Export data</h2><div className="settings-tools">
           <button type="button" className="phone-app-button compact" onClick={() =>
-            setSelected(selected.length === groups.length ? [] : Object.keys(categories))}>
-            {selected.length === groups.length ? 'Clear all' : 'Select all'}
+            setSelected(selected.length === groupIds.length ? [] : groupIds)}>
+            {selected.length === groupIds.length ? 'Clear all' : 'Select all'}
           </button>
           <IconButton icon="export" label="Export backup ZIP" disabled={busy || !selected.length} aria-busy={busy} onClick={() => void download()} />
         </div></div>
         <div className="backup-options">
-          {groups.map(([label, tables]) => <label key={label}>
-            <input type="checkbox" checked={selected.includes(label)} onChange={() => setSelected(current =>
-              current.includes(label) ? current.filter(item => item !== label) : [...current, label])} />
+          {backupGroups.map(([id, label, tables]) => <label key={id}>
+            <input type="checkbox" checked={selected.includes(id)} onChange={() => setSelected(current =>
+              current.includes(id) ? current.filter(item => item !== id) : [...current, id])} />
             <span>{label}</span><small>{tables.reduce((total, table) => total + (counts[table] ?? 0), 0)}</small>
           </label>)}
         </div>
@@ -94,7 +82,7 @@ export function BackupScreen({ database }: { database?: LocalDatabase }) {
         }} />
       </section>
       <details className="settings-disclosure">
-        <summary>Restore a full ZIP from the data folder</summary>
+        <summary>Restore an older eephone.json directly</summary>
         <ol>
           <li>Close EPhone and stop its server.</li>
           <li>Extract the full backup ZIP and keep a copy of your current <code>data/eephone.json</code>.</li>

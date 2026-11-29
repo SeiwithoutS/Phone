@@ -85,6 +85,7 @@ export class LocalDatabase {
   #data: Record<TableName, TableData>
   #queue: Promise<unknown> = Promise.resolve()
   #pending = new Set<Promise<unknown>>()
+  #reloadRequired = false
 
   constructor({ revision, tables }: Snapshot) {
     this.#revision = revision
@@ -104,8 +105,13 @@ export class LocalDatabase {
     return this.#commit(selected, operation)
   }
 
-  #commit<T>(selected: TableName[], operation: Operation<T>): Promise<T> {
+  transactionBeforeReload<T>(tables: TableName[], operation: Operation<T>) {
+    return this.#commit(tables, operation, true)
+  }
+
+  #commit<T>(selected: TableName[], operation: Operation<T>, reload = false): Promise<T> {
     const save = this.#queue.then(async () => {
+      if (this.#reloadRequired) throw new Error('Reload EPhone to continue saving.')
       const allowed = new Set(selected)
       const changed = new Map<TableName, TableData>()
       const scoped = makeScope(
@@ -124,6 +130,8 @@ export class LocalDatabase {
       const { revision } = await exchange('PATCH', { revision: this.#revision, tables: patch })
       this.#revision = revision
       for (const [name, table] of changed) this.#data[name] = table
+      // Callbacks still waiting for AI can hold copies of rows that were just deleted.
+      if (reload) this.#reloadRequired = true
       return result
     })
     this.#pending.add(save)

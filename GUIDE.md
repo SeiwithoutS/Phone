@@ -6,7 +6,7 @@ Thiết lập **API Connections**, mở **Edit** để tạo hoặc nhập nhân
 
 | Tính năng | Công dụng |
 | --- | --- |
-| **Edit** | Tạo nhân vật hoặc nhập Character Card từ PNG, JSON, CHARX. Đặt lời chào, hồ sơ, ảnh đại diện và thư viện ảnh đại diện xoay vòng. |
+| **Edit** | Tạo hoặc nhập nhân vật từ PNG, JSON, CHARX. Chỉnh lời chào, hồ sơ và ảnh đại diện. **Delete character** xóa nhân vật, lịch sử chat riêng, các nhánh và dữ liệu riêng của nhân vật. |
 | **Chat (QQ)** | Trò chuyện riêng hoặc nhóm. Tìm lịch sử, trích dẫn, lưu, sửa, xóa, nhập và xuất hội thoại. Tạo phiên mới hoặc tách nhánh từ một tin nhắn. |
 | **Generate Reply, Regen và Swipe** | Tạo phản hồi, tạo lại lượt vừa trả lời hoặc chuyển giữa các phiên bản của lượt AI. |
 | **Persona và NPC** | Persona đổi vai, tên, ảnh và thông tin của bạn trong chat. NPC thêm nhân vật phụ cho nhóm và hoạt động mô phỏng. |
@@ -40,7 +40,7 @@ Thiết lập **API Connections**, mở **Edit** để tạo hoặc nhập nhân
 | **Stickers** | Tạo thư mục, đặt màu hoặc bìa, thêm bằng URL hoặc tải nhiều ảnh cục bộ, đổi tên, lọc theo ngày và gán thư mục cho chat. Mở **Library → Sticker packs** để cài bộ từ GitHub và dùng ngoại tuyến sau khi cài. |
 | **Bank** | Xem số dư và lịch sử tiền mô phỏng, chọn đơn vị hiển thị và theo dõi giao dịch từ chat hoặc đơn hàng. |
 | **Marketplace** | Mua hàng mô phỏng, xem đơn và tiến độ giao. Có thể gửi thiệp cho người trong chat, hẹn gửi khi giao đến hoặc bật cho nhân vật đặt hàng trong Chat Settings. |
-| **Backup** | Xuất hoặc khôi phục toàn bộ hay từng nhóm dữ liệu, gồm chat, sách, sticker và lịch. |
+| **Backup** | Xuất ZIP toàn bộ hoặc theo nhóm. ZIP tách hội thoại, hồ sơ và media để lấy từng tệp. Nhập nguyên ZIP qua **Restore from ZIP or JSON**. |
 | **Guide** | Xem các bước bắt đầu nhanh ngay trong app. |
 
 [Cài đặt và cập nhật Phone](README.md) · [Sao lưu dữ liệu](HUONG-DAN-SAO-LUU.md) · [Tùy chỉnh CSS](HUONG-DAN-CSS.md)

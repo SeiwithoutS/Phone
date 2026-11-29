@@ -1,5 +1,7 @@
 import { logActivity } from '../../runtime/activity-log'
 import { openImageArchive } from '../../runtime/dependencies'
+import { maxRestoreBytes } from '../../../shared/backup'
+import { readBackupZip } from '../../features/backup/read-zip'
 import { normalizeWorldInfo } from '../../features/world-book/model'
 import { showCustomAlert, showCustomConfirm, bindDialogDismissal } from '../dialogs/dialogs.js'
 import { decodePortable } from '../../storage/portable'
@@ -188,16 +190,9 @@ export async function handleSmartImport(file) {
 
     try {
         const isZip = /\.zip$/i.test(file.name) || file.type === 'application/zip';
-        let contents;
-        if (isZip) {
-            const archive = await openImageArchive(file);
-            const entry = archive.file('eephone.json');
-            if (!entry) throw new Error('The ZIP must contain eephone.json.');
-            contents = await entry.async('string');
-        } else {
-            contents = await file.text();
-        }
-        const { records: tables, nextIds, partial } = readBackup(JSON.parse(contents), runtime.db.tables);
+        if (file.size > maxRestoreBytes) throw new Error('The backup is too large to restore in the browser.');
+        const backup = isZip ? await readBackupZip(await openImageArchive(file)) : JSON.parse(await file.text());
+        const { records: tables, nextIds, partial } = readBackup(backup, runtime.db.tables);
         const confirmed = await showCustomConfirm(
             'Restore Backup?',
             partial ? 'Restore the data categories included in this file? Their current records will be replaced.'
@@ -206,7 +201,7 @@ export async function handleSmartImport(file) {
         );
         if (!confirmed) return;
         const db = runtime.db;
-        await db.transaction('rw', db.tables, async tx => {
+        await db.transactionBeforeReload(db.tables.map(table => table.name), async tx => {
             for (const table of tx.tables) {
                 if (!tables.has(table.name) && (partial || table.name === 'deviceSettings')) continue;
                 await table.restore(tables.get(table.name) ?? [], nextIds.get(table.name));
