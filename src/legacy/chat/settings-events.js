@@ -191,9 +191,6 @@ document.getElementById('enable-tts-switch').checked = chat.settings.enableTts !
             ]);
             const stickerGroups = document.getElementById('chat-sticker-groups');
             const assigned = new Set((chat.settings.stickerCategoryIds || []).map(categoryKey));
-            if (assigned.has('uncategorized') || runtime.state.userStickers.some(sticker => !sticker.categoryId)) {
-                stickerCategories.push({ id: 'uncategorized', name: 'Uncategorized' });
-            }
             const stickerOptions = stickerCategories.map(category => {
                 const label = document.createElement('label');
                 const checkbox = document.createElement('input');
@@ -204,7 +201,7 @@ document.getElementById('enable-tts-switch').checked = chat.settings.enableTts !
                 return label;
             });
             stickerGroups.replaceChildren(...stickerOptions);
-            if (!stickerOptions.length) stickerGroups.textContent = 'Create a group in the Stickers app to assign it here.';
+            if (!stickerOptions.length) stickerGroups.textContent = 'Create a folder in the Stickers app to assign it here.';
         
             renderPromptLinkPicker(worldInfoPicker, getLoreBooks(), chat.settings.linkedLoreBookIds,
                 'Create or import a lorebook in World Info to link it here.');

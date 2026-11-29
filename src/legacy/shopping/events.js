@@ -3,9 +3,20 @@ import { addToCart, handleCheckout, openCartScreen, openProductEditor, openShopp
 import { showScreen } from '../../app/routes'
 import { runtime } from '../runtime/state.js'
 import { deleteAppearancePreset, handleAppearancePresetSelectionChange, saveAppearancePreset } from '../appearance/presets.js'
+import { addNewProductCategory, addProductVariationInput, deleteProductCategory, openProductCategoryManager } from './store.js'
 
 export function bindShoppingEvents() {
   document.getElementById('open-shopping-btn').addEventListener('click', openShoppingScreen);
+  document.getElementById('manage-product-categories-btn').addEventListener('click', openProductCategoryManager);
+  document.getElementById('close-product-category-manager-btn').addEventListener('click', () => {
+    document.getElementById('product-category-manager-modal').classList.remove('visible');
+    openProductEditor(runtime.editingProductId);
+  });
+  document.getElementById('add-new-product-category-btn').addEventListener('click', addNewProductCategory);
+  document.getElementById('existing-product-categories-list').addEventListener('click', event => {
+    if (event.target.classList.contains('delete-group-btn')) deleteProductCategory(Number(event.target.dataset.id));
+  });
+  document.getElementById('add-product-variation-btn').addEventListener('click', () => addProductVariationInput());
 
 document.getElementById('shopping-back-btn').addEventListener('click', () => showScreen('chat-interface-screen'));
 

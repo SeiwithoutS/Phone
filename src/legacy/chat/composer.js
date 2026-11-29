@@ -1,35 +1,63 @@
+import { loadComposerDraft, saveComposerDraft } from '../../features/chat/composer-draft'
+import { replyTimestamp } from '../../features/chat/reply-turns'
 import { sessionChanging } from '../../features/chat/sessions'
 import { playSilentAudio } from '../calls/audio.js'
 import { triggerAiResponse } from './ai.js'
 import { cancelReplyMode, handleUserPat } from './attachments.js'
-import { appendMessage } from './conversation.js'
+import { appendMessage, renderChatInterface } from './conversation.js'
 import { renderChatList } from './list.js'
 import { controls, runtime } from '../runtime/state.js'
 
 export function bindChatComposer() {
   const input = document.getElementById('chat-input')
   const send = document.getElementById('send-btn')
+  const screen = document.getElementById('chat-interface-screen')
+  const pending = new Set()
   controls.chatInput = input
 
-  send.addEventListener('click', () => {
+  send.addEventListener('click', async () => {
     playSilentAudio()
-    const content = input.value.trim()
+    const draft = input.value
+    const content = draft.trim()
     const chatId = runtime.state.activeChatId
-    if (!content || !chatId || sessionChanging(chatId)) return
+    if (!content || !chatId || pending.has(chatId) || sessionChanging(chatId)) return
 
     const chat = runtime.state.chats[chatId]
     if (!chat) return
-    const message = { role: 'user', content, timestamp: Date.now() }
-    if (runtime.currentReplyContext) message.quote = runtime.currentReplyContext
+    const conversationId = chat.conversationId
+    const quote = runtime.currentReplyContext
+    const isCurrent = () => screen.classList.contains('active') && runtime.state.activeChatId === chatId &&
+      runtime.state.chats[chatId] === chat && chat.conversationId === conversationId
+    const message = { role: 'user', content, timestamp: replyTimestamp(chat.history) }
+    if (quote) message.quote = quote
 
-    appendMessage(message, chat)
+    pending.add(chatId)
+    saveComposerDraft(chatId, conversationId, draft)
+    const rendered = appendMessage(message, chat)
     chat.history.push(message)
-    // The database emits a storage error event if the save fails.
-    void runtime.db.chats.put(chat).then(renderChatList).catch(() => {})
-    input.value = ''
-    input.style.height = 'auto'
-    input.focus()
-    cancelReplyMode()
+    try {
+      await runtime.db.chats.put(chat)
+    } catch {
+      // Leave the draft in the composer when storage rejects the send.
+      const index = chat.history.indexOf(message)
+      if (index !== -1) chat.history.splice(index, 1)
+      await rendered
+      if (isCurrent()) await renderChatInterface(chatId, true)
+      return
+    } finally {
+      pending.delete(chatId)
+    }
+    const clearInput = isCurrent() && input.value === draft
+    if (clearInput || loadComposerDraft(chatId, conversationId) === draft) {
+      saveComposerDraft(chatId, conversationId, '')
+    }
+    if (clearInput) {
+      input.value = ''
+      input.style.height = 'auto'
+      input.focus()
+      if (runtime.currentReplyContext === quote) cancelReplyMode()
+    }
+    void renderChatList()
   })
 
   document.getElementById('wait-reply-btn').addEventListener('click', triggerAiResponse)
@@ -41,6 +69,10 @@ export function bindChatComposer() {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return
     event.preventDefault()
     send.click()
+  })
+  input.addEventListener('input', () => {
+    const chat = runtime.state.chats[runtime.state.activeChatId]
+    if (chat) saveComposerDraft(chat.id, chat.conversationId, input.value)
   })
   bindGroupMentions(input)
 }
@@ -70,6 +102,7 @@ function bindGroupMentions(input) {
       item.addEventListener('mousedown', event => {
         event.preventDefault()
         input.value = value.slice(0, match.index) + '@' + name + ' '
+        saveComposerDraft(chat.id, chat.conversationId, input.value)
         hide()
         input.focus()
       })

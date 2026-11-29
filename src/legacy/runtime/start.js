@@ -24,7 +24,6 @@ import { bindMusicSearchEvents } from '../music/search.js'
 import { bindChatSettingsEditor, bindChatAppearanceControls } from '../chat/settings-events.js'
 import { bindChatSharing } from '../chat/sharing.js'
 import { bindTransferEvents } from '../chat/attachments.js'
-import { bindGomokuEvents } from '../gomoku/gomoku.js'
 import { bindPhonePreferences } from '../home/events.js'
 import { bindMemoryEditorEvents, bindMemoryNavigation } from '../memories/events.js'
 import { bindMusicPlaybackEvents } from '../music/events.js'
@@ -35,7 +34,6 @@ import { bindPresetEvents } from '../presets/presets.js'
 import { bindQzonePostEditor, bindQzoneTabEvents, bindQzoneProfileEvents } from '../qzone/events.js'
 import { renderQzoneScreen } from '../qzone/feed.js'
 import { bindQzoneInteractions } from '../qzone/interactions.js'
-import { bindReadingEvents } from '../reading/reading.js'
 import { bindShoppingEvents, bindShoppingVariations } from '../shopping/events.js'
 import { bindStickerEvents } from '../stickers/stickers.js'
 import { renderWorldBookScreen, bindWorldBookEditor, bindWorldBookRelatedEvents, bindWorldBookDeletion } from '../world-book/books.js'
@@ -312,9 +310,7 @@ runtime.notificationTimeout = undefined
 
 
 
-runtime.gomokuState = {}
 
-runtime.readingState = {}
 
 runtime.originalChatMessagesPaddingTop = null
 
@@ -482,7 +478,7 @@ runtime.charPlayerState = {
 runtime.DEFAULT_BUTTON_ORDER = [
     'transfer-btn', 'open-shopping-btn', 'propel-btn', 'send-poll-btn', 'share-location-btn',
     'send-photo-btn', 'upload-image-btn', 'voice-message-btn', 'send-waimai-request-btn',
-    'video-call-btn', 'group-video-call-btn', 'share-link-btn', 'gomoku-btn', 'pat-btn',
+    'video-call-btn', 'group-video-call-btn', 'pat-btn',
     'show-announcement-board-btn', 'read-together-btn', 'chat-screenshot-tool', 'chat-todo-tool', 'chat-market-tool'
 ]
 
@@ -534,7 +530,6 @@ async function initialize() {
   bindAppearanceEditor()
   bindWorldBookRelatedEvents()
   bindMemoryNavigation()
-  bindGomokuEvents()
   bindCallEvents()
   bindShoppingEvents()
   bindAppearanceAssets()
@@ -549,7 +544,6 @@ async function initialize() {
     bindDataRepairEvents()
   bindWorldBookDeletion()
   bindStickerEvents()
-  bindReadingEvents()
   bindShoppingVariations()
   bindNovelAiEvents()
   return database

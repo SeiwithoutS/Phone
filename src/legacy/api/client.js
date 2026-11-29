@@ -261,9 +261,14 @@ ${memoryContent}
 
         if (result && result.summary && typeof result.summary === 'string' && result.summary.trim()) {
             
+            const preview = document.createElement('div');
+            preview.className = 'scrollable-content-preview';
+            preview.textContent = result.summary.trim();
+            const message = document.createDocumentFragment();
+            message.append(`The AI summarized ${countToRefine} memories.\n\n`, preview, '\nReplace the original memories with this summary?');
             const userConfirmedReplacement = await showCustomConfirm(
                 "Review Refined Memory",
-                `The AI summarized ${countToRefine} memories.<br><br><div class="scrollable-content-preview">${result.summary.trim()}</div><br>Replace the original memories with this summary?`,
+                message,
                 { confirmText: '确认替换', cancelText: '保留旧的', confirmButtonClass: 'btn-danger' }
             );
 

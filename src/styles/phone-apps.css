@@ -77,7 +77,7 @@
 
 .phone-app-scroll {
   flex: 1;
-  width: min(100%, 43rem);
+  width: min(100%, var(--phone-content-width));
   min-height: 0;
   margin-inline: auto;
   box-sizing: border-box;
@@ -243,13 +243,17 @@
 }
 #chat-interface-screen #chat-messages {
   flex: 1 1 0;
-  width: 100%;
+  width: min(100%, var(--phone-content-width));
   min-height: 0;
   height: auto;
-  margin: 0;
+  margin: 0 auto;
   padding: 12px max(10px, env(safe-area-inset-right)) 12px max(10px, env(safe-area-inset-left));
   overflow-y: auto;
   overflow-x: hidden;
+}
+#chat-interface-screen > .header > :is(.default-controls, .selection-controls) {
+  width: min(100%, var(--phone-content-width));
+  margin-inline: auto;
 }
 #chat-interface-screen #chat-input-area {
   position: relative;
@@ -274,6 +278,8 @@
 #chat-interface-screen .selection-controls,
 #chat-interface-screen .selection-controls .header-actions { flex-wrap: wrap; gap: 4px 8px; }
 #chat-interface-screen .selection-controls .action-btn { width: auto; }
+#chat-interface-screen .selection-controls :is(#selection-cancel-btn, button) { min-height: 40px; }
+#chat-interface-screen #selection-cancel-btn { border: 0; background: transparent; font: inherit; }
 #qq-branch-status { color: var(--accent-color); font-size: .72rem; }
 #chat-interface-screen .qq-chat-menu-button {
   flex: 0 0 40px;

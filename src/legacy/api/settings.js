@@ -7,7 +7,6 @@ import { preferences } from '../storage/preferences.js'
 import { displayTotalImageSize } from '../backup/media.js'
 import { showCustomAlert, showCustomConfirm, showCustomPrompt } from '../dialogs/dialogs.js'
 import { logConnectionActivity } from '../../runtime/activity-log'
-import { escapeHtml } from '../../runtime/files'
 import { getRandomValue } from '../../runtime/helpers'
 import { runtime } from '../runtime/state.js'
 
@@ -318,7 +317,12 @@ async function testApiConnection() {
   logConnectionActivity({ action: 'connection.test', provider, model: redactConnectionKeys(model, apiKey), status,
     result: reason ? 'failed' : 'ok', detail: (reason ? reason + '\n' : '') + body });
   button.disabled = false;
-  void showCustomAlert('Test Message', escapeHtml(heading) + '<pre class="api-test-response">' + escapeHtml(body) + '</pre>');
+  const response = document.createElement('pre');
+  response.className = 'api-test-response';
+  response.textContent = body;
+  const message = document.createDocumentFragment();
+  message.append(heading, response);
+  void showCustomAlert('Test Message', message);
 }
 function readPresetFields(report = showPresetStatus) {
   const provider = text('api-provider')

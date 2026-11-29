@@ -5,7 +5,7 @@ export function SearchHistoryScreen() {
   return (
     <Screen id="search-history-screen" className="phone-feature">
       <PhoneFeatureHeader title="Search Chat History" onBack={() => showScreen('chat-settings-screen')} />
-      <div id="search-bar" style={{ padding: "10px 15px", borderBottom: "1px solid var(--border-color)", backgroundColor: "var(--secondary-bg)", flexShrink: "0" }}>
+      <div id="search-bar">
         <div className="chat-search-fields">
           {" "}
           <input type="search" id="keyword-search-input" aria-label="Keyword" placeholder="Enter a keyword…" />

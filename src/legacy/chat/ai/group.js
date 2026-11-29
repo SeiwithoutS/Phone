@@ -1,4 +1,5 @@
 import { resolveTimeZone } from '../../../features/chat/location'
+import { calendarReplyContext } from '../../../features/calendar/reminders'
 import { regenerateReply } from '../../../features/chat/replies'
 import { newReplyTurn, replyTimestamp } from '../../../features/chat/reply-turns'
 import { withConversationRequest } from '../../../features/chat/sessions'
@@ -66,8 +67,9 @@ ${stickerContext}
 Continue the group's conversation using the information and actions above.
 `;
 
+        const calendar = await calendarReplyContext(runtime.db, chat.settings.calendarReminders, new Date());
         const response = await requestContextCompletion(chat, {
-            instructions: systemPrompt, task: 'QQ group spectator',
+            instructions: [systemPrompt, calendar?.instructions].filter(Boolean).join('\n\n'), task: 'QQ group spectator',
             request: [{ role: 'user', content: 'Continue the group conversation now.' }]
         });
 
@@ -209,7 +211,9 @@ Choose one or more characters who would try to claim the packet. Have each chose
         let timeContextText = '';
 
         const selectedTimeZone = resolveTimeZone(chat.isGroup ? '' : chat.settings.characterLocation, chat.settings.timeZone).zone;
-        const currentTime = now.toLocaleString('en-GB', { timeZone: selectedTimeZone, dateStyle: 'full', timeStyle: 'short' });
+        const calendar = await calendarReplyContext(runtime.db, chat.settings.calendarReminders, now);
+        const currentTime = calendar?.currentTime(selectedTimeZone) ??
+            now.toLocaleString('en-GB', { timeZone: selectedTimeZone, dateStyle: 'full', timeStyle: 'short' });
 
         if (chat.settings.enableTimePerception) {
             const lastMessage = chat.history.filter(m => !m.isHidden).slice(-1)[0];
@@ -259,7 +263,9 @@ ${stickerContext}
 
 Start the next exchange and bring the group chat back to life.
 `;
+        if (calendar) systemPrompt += '\n\n' + calendar.instructions;
     }
+
     try {
         const response = await requestContextCompletion(chat, {
             instructions: systemPrompt, task: 'QQ group activity',

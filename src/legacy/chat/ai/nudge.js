@@ -1,4 +1,5 @@
 import { resolveTimeZone } from '../../../features/chat/location'
+import { calendarReplyContext } from '../../../features/calendar/reminders'
 import { newReplyTurn, replyTimestamp } from '../../../features/chat/reply-turns'
 import { requestContextCompletion } from '../../../features/api/completion'
 import { characterPrompt } from '../../../features/characters/characters'
@@ -9,7 +10,6 @@ import { appendMessage, setAvatarActingState } from '../conversation.js'
 import { getTimeOfDayGreeting } from '../../../features/chat/format'
 import { renderChatList } from '../list.js'
 import { showCustomAlert } from '../../dialogs/dialogs.js'
-import { formatGomokuStateForAI } from '../../gomoku/gomoku.js'
 import { getStickerContextForPrompt } from '../../stickers/stickers.js'
 import { runtime } from '../../runtime/state.js'
 
@@ -40,7 +40,8 @@ async function handlePropelActionForConversation() {
 
         const now = new Date();
         const zone = resolveTimeZone(chat.settings.characterLocation, chat.settings.timeZone).zone;
-        const currentTime = now.toLocaleString('en-GB', { timeZone: zone, dateStyle: 'full', timeStyle: 'short' });
+        const calendar = await calendarReplyContext(runtime.db, chat.settings.calendarReminders, now);
+        const currentTime = calendar?.currentTime(zone) ?? now.toLocaleString('en-GB', { timeZone: zone, dateStyle: 'full', timeStyle: 'short' });
         const timeOfDayGreeting = getTimeOfDayGreeting(now, zone);
 
         let musicContext = '';
@@ -48,7 +49,6 @@ async function handlePropelActionForConversation() {
             const currentTrack = runtime.musicState.currentIndex > -1 ? runtime.musicState.playlist[runtime.musicState.currentIndex] : null;
             musicContext = `\n\n# Current music context\n(The same details apply as in a regular reply.)`;
         }
-        const gomokuContext = formatGomokuStateForAI(runtime.gomokuState[chat.id]);
         let nameHistoryContext = '';
         if (chat.nameHistory && chat.nameHistory.length > 0) {
             nameHistoryContext = `\n- **Your previous names**: [${chat.nameHistory.join(', ')}]. These names refer to you wherever they appear in the history.`;
@@ -111,7 +111,6 @@ Use the actual timestamp when quoting a message or responding to a pending trans
 
 ### Social and relationship actions
 - **Pat the user** \`{"type": "pat_user", "suffix": "Optional suffix"}\`
-- **Share a link** \`{"type": "share_link", "title": "Title", "description": "Summary", "source_name": "Source", "content": "Full text"}\`
 - **Share location** \`{"type": "location_share", "content": "Place name"}\`
 - **Change your display name** \`{"type": "change_remark_name", "new_name": "New name"}\`
 - **Change the nickname you use for the user in this chat** \`{"type": "change_user_nickname", "new_name": "New nickname"}\`. Only the user can change their display name.
@@ -138,7 +137,7 @@ Continue the conversation using the rules and history provided.
 `;
 
         const response = await requestContextCompletion(chat, {
-            instructions: systemPrompt, activity: [musicContext],
+            instructions: [systemPrompt, calendar?.instructions].filter(Boolean).join('\n\n'), activity: [musicContext],
             task: 'QQ nudge', request: [{ role: 'user', content: 'The user nudged you. React in character.' }]
         });
 

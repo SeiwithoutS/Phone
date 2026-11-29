@@ -2,7 +2,7 @@ export const launcherLabels = {
   qq: 'Chat', 'world-info': 'World Info', wallpaper: 'Appearance', edit: 'Edit', preset: 'Presets',
   tutorial: 'Guide', 'world-book': 'Mini Prompts', 'api-settings': 'API Connections', font: 'Fonts',
   'char-phone': 'Cphone', social: 'Social', stickers: 'Stickers', bank: 'Bank', market: 'Marketplace',
-  backup: 'Backup', context: 'Context',
+  backup: 'Backup', context: 'Context', book: 'Book', calendar: 'Calendar',
 } as const
 
 export const cphoneLabels = {

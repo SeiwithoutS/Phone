@@ -41,12 +41,14 @@ import { CustomModalOverlay } from '../features/dialogs/SystemDialogs'
 import { TransferModal, WaimaiRequestModal, RedPacketModal, RedPacketDetailsModal, TransferActionsModal } from '../features/chat/PaymentDialogs'
 import { CreateCountdownModal, CreatePollModal, AnnouncementBoardModal, AnnouncementActionsModal } from '../features/chat/GroupActivities'
 import { ChatListActionsModal, MessageActionsModal, MessageEditorModal, AiResponseEditorModal } from '../features/chat/MessageDialogs'
-import { ShareLinkModal, ShareTargetModal, SharedHistoryViewerModal } from '../features/chat/SharingDialogs'
+import { ShareTargetModal, SharedHistoryViewerModal } from '../features/chat/SharingDialogs'
 import { DeleteWorldBooksModal } from '../features/world-book/WorldInfoDialogs'
 import { AvatarFrameModal } from '../features/avatars/AvatarFrameModal'
 import { CharacterProfileModal } from '../features/character-phone/CharacterProfileModal'
 import { MusicSearchResultsModal } from '../features/music/MusicSearchResultsModal'
-import { ReadingLibraryModal } from '../features/reading/ReadingLibraryModal'
+import { BookScreen } from '../features/reading/BookScreen'
+import { BookReaderScreen } from '../features/reading/BookReaderScreen'
+import { CalendarScreen } from '../features/calendar/CalendarScreen'
 import { NovelaiSettingsModal, NovelaiTestModal, CharacterNaiPromptsModal } from '../features/novelai/NovelAiDialogs'
 
 export function PhoneContent({ database }: { database?: LocalDatabase }) {
@@ -64,6 +66,9 @@ export function PhoneContent({ database }: { database?: LocalDatabase }) {
       <GiftReceiptModal />
       <HomeScreen database={database} />
       <BackupScreen database={database} />
+      <BookScreen database={database} />
+      <BookReaderScreen database={database} />
+      <CalendarScreen database={database} />
       <BankScreen database={database} />
       <MarketScreen database={database} />
       <CharacterEditScreen ready={Boolean(database)} />
@@ -82,7 +87,7 @@ export function PhoneContent({ database }: { database?: LocalDatabase }) {
       <ChatListScreen database={database} />
       <AlbumScreen />
       <AlbumPhotosScreen />
-      <ChatInterfaceScreen />
+      <ChatInterfaceScreen database={database} />
       <WallpaperScreen />
       <BrowserScreen />
       <FontSettingsScreen />
@@ -120,7 +125,6 @@ export function PhoneOverlays() {
       <AvatarLibraries />
 
       <ChatListActionsModal />
-      <ShareLinkModal />
       <TransferActionsModal />
       <CallTranscriptModal />
       <ShareTargetModal />
@@ -148,7 +152,6 @@ export function PhoneOverlays() {
       <audio id="char-audio-player" preload="auto" />
       <FilePicker id="import-preset-input" accept=".json" />
       <DeleteWorldBooksModal />
-      <ReadingLibraryModal />
       <ProductCategoryManagerModal />
       <VariationSelectionModal />
       <ShoppingSettingsModal />

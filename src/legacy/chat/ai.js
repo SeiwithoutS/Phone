@@ -1,7 +1,6 @@
 import { requestContextCompletion, streamingReplyText } from '../../features/api/completion'
 import { characterPrompt } from '../../features/characters/characters'
 import { withConversationRequest } from '../../features/chat/sessions'
-import { escapeHtml } from '../../runtime/files'
 import { getGeminiResponseText } from '../api/client.js'
 import { stopSilentAudio } from '../calls/audio.js'
 import { renderChatInterface, setAvatarActingState } from './conversation.js'
@@ -170,7 +169,7 @@ Decline: {"decision": "reject", "reason": "I'm not ready yet. Please give me a l
         } else {
             await showCustomAlert(
                 "API Request Failed",
-                'The AI did not reply. ' + escapeHtml(error.message)
+                'The AI did not reply. ' + error.message
             );
         }
 

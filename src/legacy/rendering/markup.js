@@ -1,7 +1,9 @@
+import { escapeHtml } from '../../runtime/files'
 import { runtime } from '../runtime/state.js'
 
 export function parseMarkdown(text) {
             if (!text || typeof text !== 'string') return '';
+            text = escapeHtml(text);
 
             
             text = text.replace(/!h\{(.*?)\}/g, '<span class="diary-highlight">$1</span>');

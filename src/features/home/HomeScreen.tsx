@@ -28,12 +28,14 @@ const apps = {
   market: { image: '', open: () => showScreen('market-screen') },
   backup: { image: '', open: () => showScreen('backup-screen') },
   context: { image: '', open: () => showScreen('context-screen') },
+  book: { image: '', open: () => showScreen('book-screen') },
+  calendar: { image: '', open: () => showScreen('calendar-screen') },
 }
 
 export const launcherIcons = Object.fromEntries(Object.entries(apps).map(([id, app]) => [id, app.image]))
 
 const firstPage = ['qq', 'world-info', 'wallpaper', 'edit'] as const
-const secondPage = ['preset', 'tutorial', 'world-book', 'stickers', 'context', 'backup', 'bank', 'market'] as const
+const secondPage = ['preset', 'tutorial', 'world-book', 'stickers', 'context', 'backup', 'bank', 'market', 'book', 'calendar'] as const
 const dockApps = ['api-settings', 'font', 'char-phone', 'social'] as const
 const layoutKey = 'home-layout'
 type Location = number | 'dock'
@@ -308,7 +310,7 @@ export function HomeScreen({ database }: { database?: LocalDatabase }) {
         onContextMenu={event => event.preventDefault()} onClick={() => pick(item, location)}>
         {app ? <>
           <span className="home-icon-art">
-            {item.app === "bank" ? <Icon name="bank" /> : item.app === "market" ? <Icon name="bag" /> : item.app === "backup" ? <Icon name="download" /> : <span aria-hidden="true" data-app-initial>{item.title[0]}</span>}
+            {item.app === "bank" ? <Icon name="bank" /> : item.app === "market" ? <Icon name="bag" /> : item.app === "backup" ? <Icon name="download" /> : item.app === "book" ? <Icon name="book" /> : item.app === 'calendar' ? <Icon name="calendar" /> : <span aria-hidden="true" data-app-initial>{item.title[0]}</span>}
             <img id={'icon-img-' + item.app} src={app.image || undefined} hidden={!app.image} alt="" draggable={false}
               onError={event => { event.currentTarget.hidden = true }} />
           </span>

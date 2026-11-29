@@ -44,8 +44,7 @@ export async function renderStickerPanel(rerenderTabs = true) {
     const chat = runtime.state.chats[runtime.state.activeChatId];
     if (rerenderTabs) {
         const categories = await runtime.db.stickerCategories.toArray();
-        const entries = [{ id: 'all', name: 'All' }, { id: 'assigned', name: 'For this chat' },
-            ...categories, { id: 'uncategorized', name: 'Uncategorized' }];
+        const entries = [{ id: 'all', name: 'All' }, { id: 'assigned', name: 'For this chat' }, ...categories];
         tabs.replaceChildren(...entries.map(category => {
             const button = document.createElement('button');
             button.type = 'button';

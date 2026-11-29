@@ -1,4 +1,5 @@
-import { open, chmod, mkdir, readFile, rename, unlink } from 'node:fs/promises'
+import { open, mkdir, realpath, rename, stat, unlink } from 'node:fs/promises'
+import type { BigIntStats } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -8,6 +9,7 @@ import { schema } from '../shared/storage.js'
 import type { Snapshot, TableName, Tables } from '../shared/storage.js'
 import { localAddress, loopbackAddress } from './local-address.js'
 import JSZip from 'jszip'
+import lockfile from 'proper-lockfile'
 
 const maxBytes = 256 * 1024 * 1024
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -120,72 +122,103 @@ async function replaceSnapshot(temporary: string, filename: string) {
 
 export function openLocalStore(directory: string) {
   const filename = resolve(directory, 'eephone.json')
-  const retiredTables: Record<string, unknown> = {}
-  let read = load()
-  // Handle the promise before the first request arrives.
-  void read.catch(() => {})
+  let cached: { signature: string; data: Snapshot; retired: Record<string, unknown> } | undefined
   let queue: Promise<unknown> = Promise.resolve()
 
-  async function load(): Promise<Snapshot> {
-    let stored: unknown
-    try {
-      stored = JSON.parse(await readFile(filename, 'utf8'))
-    } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return { version: 1, revision: 0, tables: {} }
+  function signature(info: BigIntStats) {
+    return `${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`
+  }
+
+  async function load() {
+    const file = await open(filename, 'r').catch(error => {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
       throw error
+    })
+    if (!file) {
+      cached = undefined
+      const data: Snapshot = { version: 1, revision: 0, tables: {} }
+      return { data, retired: {} }
     }
-    if (!isObject(stored) || stored.version !== 1 || typeof stored.revision !== 'number' || !Number.isSafeInteger(stored.revision) || stored.revision < 0) {
-      throw new Error('Unsupported EPhone data file.')
-    }
-    if (isObject(stored.tables)) {
-      // Keep old data in the local file while exposing only active tables to the app.
-      for (const name of ['doubanPosts', 'renderingRules']) {
-        if (Object.hasOwn(stored.tables, name)) {
-          retiredTables[name] = stored.tables[name]
-          delete stored.tables[name]
+
+    try {
+      const stamp = signature(await file.stat({ bigint: true }))
+      if (cached?.signature === stamp) return cached
+      const stored: unknown = JSON.parse(await file.readFile('utf8'))
+      if (!isObject(stored) || stored.version !== 1 || typeof stored.revision !== 'number' || !Number.isSafeInteger(stored.revision) || stored.revision < 0) {
+        throw new Error('Unsupported EPhone data file.')
+      }
+      const retired: Record<string, unknown> = {}
+      if (isObject(stored.tables)) {
+        // Keep old data in the local file while exposing only active tables to the app.
+        for (const name of ['doubanPosts', 'renderingRules']) {
+          if (Object.hasOwn(stored.tables, name)) {
+            retired[name] = stored.tables[name]
+            delete stored.tables[name]
+          }
         }
       }
+      validateTables(stored.tables)
+      cached = { signature: stamp, data: { version: 1, revision: stored.revision, tables: stored.tables }, retired }
+      return cached
+    } finally {
+      await file.close()
     }
-    validateTables(stored.tables)
-    return { version: 1, revision: stored.revision, tables: stored.tables }
   }
 
   async function commit(body: unknown) {
     if (!isObject(body) || !Number.isSafeInteger(body.revision)) throw new HttpError(400, 'Invalid data revision.')
     validateTables(body.tables)
-    const current = await read
-    if (body.revision !== current.revision) {
-      throw new HttpError(409, 'Another tab saved new data. Reload this tab before making changes.')
-    }
-    const next: Snapshot = { version: 1, revision: current.revision + 1, tables: { ...current.tables, ...body.tables } }
     await mkdir(directory, { recursive: true, mode: 0o700 })
-    const temporary = `${filename}.${randomUUID()}.tmp`
-    try {
-      const file = await open(temporary, 'wx', 0o600)
-      try {
-        await file.writeFile(JSON.stringify({ ...next, tables: { ...retiredTables, ...next.tables } }))
-        await file.sync()
-      } finally {
-        await file.close()
+    const lockDirectory = await realpath(directory)
+    const release = await lockfile.lock(lockDirectory, {
+      lockfilePath: resolve(lockDirectory, 'eephone.json.lock'),
+      stale: 60_000,
+      retries: { retries: 10, minTimeout: 25, maxTimeout: 500 },
+    }).catch(error => {
+      if ((error as NodeJS.ErrnoException).code === 'ELOCKED') {
+        throw new HttpError(503, 'Local storage is busy. Try saving again in a moment.')
       }
-      await replaceSnapshot(temporary, filename)
-    } catch (error) {
-      await unlink(temporary).catch(() => {})
       throw error
+    })
+    try {
+      const { data: current, retired } = await load()
+      if (body.revision !== current.revision) {
+        throw new HttpError(409, 'Another tab or server saved new data. Reload this tab before making changes.')
+      }
+      const next: Snapshot = { version: 1, revision: current.revision + 1, tables: { ...current.tables, ...body.tables } }
+      const temporary = `${filename}.${randomUUID()}.tmp`
+      try {
+        const file = await open(temporary, 'wx', 0o600)
+        try {
+          await file.writeFile(JSON.stringify({ ...next, tables: { ...retired, ...next.tables } }))
+          await file.sync()
+        } finally {
+          await file.close()
+        }
+        await replaceSnapshot(temporary, filename)
+      } catch (error) {
+        await unlink(temporary).catch(() => {})
+        throw error
+      }
+      const info = await stat(filename, { bigint: true }).catch(() => undefined)
+      cached = info && { signature: signature(info), data: next, retired }
+      return { revision: next.revision }
+    } finally {
+      await release().catch(error => console.warn('[EPhone] Failed to release storage lock:', error))
     }
-    if (process.platform !== 'win32') await chmod(filename, 0o600).catch(() => {})
-    read = Promise.resolve(next)
-    return { revision: next.revision }
   }
 
   return {
-    snapshot: () => read,
+    async snapshot() {
+      await queue
+      return (await load()).data
+    },
     async backup(selected?: TableName[]) {
       await queue
-      const data = await read
+      const { data, retired } = await load()
       const archive = new JSZip()
       const tables = selected ? Object.fromEntries(selected.map(name =>
-        [name, data.tables[name] ?? { nextId: 1, rows: [] }])) : { ...retiredTables, ...data.tables }
+        [name, data.tables[name] ?? { nextId: 1, rows: [] }])) : { ...retired, ...data.tables }
       archive.file('eephone.json', JSON.stringify({ ...data, ...(selected ? { partial: true } : {}), tables }))
       return archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
     },
@@ -200,15 +233,44 @@ export function openLocalStore(directory: string) {
 export function createStorageHandler(directory: string, host = localAddress().host) {
   const store = openLocalStore(directory)
   const allowedHosts = new Set([host, 'localhost', loopbackAddress])
+  let activeTab: { id: string; response: ServerResponse } | undefined
+
+  function assertActiveTab(request: IncomingMessage) {
+    const tab = request.headers['x-ephone-tab']
+    // Terminal clients have no browser session. The revision check still applies to every write.
+    if (tab === undefined && !request.headers['sec-fetch-site'] && !request.headers.origin) return
+    if (!activeTab || activeTab.response.destroyed || tab !== activeTab.id) {
+      throw new HttpError(409, 'This tab is no longer connected. Reload this tab to use EPhone.')
+    }
+  }
+
   return async function storage(request: IncomingMessage, response: ServerResponse, next: () => void) {
     const path = request.url?.split('?')[0]
-    if (path !== '/api/activity-log' && path !== '/api/storage' && path !== '/api/backup' && path !== '/api/backup.zip') {
+    if (path !== '/api/tab' && path !== '/api/activity-log' && path !== '/api/storage' && path !== '/api/backup' && path !== '/api/backup.zip') {
       next()
       return
     }
 
     try {
       assertLocalRequest(request, allowedHosts)
+      if (path === '/api/tab') {
+        if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.')
+        if (activeTab && !activeTab.response.destroyed) throw new HttpError(409, 'EPhone is already open in another tab.')
+        const id = randomUUID()
+        activeTab = { id, response }
+        response.once('close', () => {
+          if (activeTab?.id === id) activeTab = undefined
+        })
+        // Keep the connection open until the page goes away, even when the tab is in the background.
+        response.writeHead(200, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'X-EPhone-Tab': id,
+        })
+        response.write('active\n')
+        return
+      }
       if (path === '/api/activity-log') {
         if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed.')
         if (request.headers['content-type']?.split(';')[0] !== 'application/json') throw new HttpError(415, 'Expected JSON.')
@@ -258,10 +320,12 @@ export function createStorageHandler(directory: string, host = localAddress().ho
         return
       }
       if (request.method !== 'PATCH' || path !== '/api/storage') throw new HttpError(405, 'Method not allowed.')
+      assertActiveTab(request)
       if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
         throw new HttpError(415, 'Expected JSON.')
       }
       const body = await readJson(request)
+      assertActiveTab(request)
       reply(response, 200, await store.save(body))
     } catch (error) {
       const status = error instanceof HttpError ? error.status : 500

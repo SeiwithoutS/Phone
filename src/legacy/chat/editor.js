@@ -3,7 +3,6 @@ import { renderChatInterface, appendMessage } from './conversation.js'
 import { renderChatList } from './list.js'
 import { recallMessage, enterSelectionMode } from './messages.js'
 import { showCustomAlert, showCustomPrompt } from '../dialogs/dialogs.js'
-import { handleAiGomokuMove } from '../gomoku/gomoku.js'
 import { updateSettingsPreview } from '../appearance/theme.js'
 import { endVideoCall, handleInitiateCall, handleUserJoinCall, hideIncomingCallModal, startVideoCall, triggerAiInCallAction } from '../calls/calls.js'
 import { handleSpectatorReroll, triggerAiResponse } from './ai.js'
@@ -72,7 +71,6 @@ export async function openMessageEditor() {
                 voice: { type: 'voice_message', content: '在这里输入语音内容' },
                 image: { type: 'ai_image', description: '在这里输入图片描述' },
                 transfer: { type: 'transfer', amount: 5.20, note: '一点心意' },
-                link: { type: 'share_link', title: '文章标题', description: '文章摘要...', source_name: '来源网站', content: '文章完整内容...' }
             };
         
             
@@ -81,7 +79,6 @@ export async function openMessageEditor() {
                     <button class="format-btn" data-template='${JSON.stringify(templates.voice)}'>Voice</button>
                     <button class="format-btn" data-template='${JSON.stringify(templates.image)}'>Images</button>
                     <button class="format-btn" data-template='${JSON.stringify(templates.transfer)}'>Transfer</button>
-                    <button class="format-btn" data-template='${JSON.stringify(templates.link)}'>Connections</button>
                 </div>
             `;
         
@@ -152,7 +149,6 @@ export function createMessageEditorBlock(initialContent = '') {
         voice: { type: 'voice_message', content: '在这里输入语音内容' },
         image: { type: 'ai_image', description: '在这里输入图片描述' },
         transfer: { type: 'transfer', amount: 5.20, note: '一点心意' },
-        link: { type: 'share_link', title: '文章标题', description: '文章摘要...', source_name: '来源网站', content: '文章完整内容...' },
         offline: { type: 'offline_text', content: '「在这里输入对话内容」\n(在这里输入动作或环境描写)' },
         quote: { type: 'quote_reply', target_timestamp: 1234567890, reply_content: '在这里输入回复内容' }
     };
@@ -164,7 +160,6 @@ export function createMessageEditorBlock(initialContent = '') {
             <button class="format-btn" data-template='${JSON.stringify(templates.voice)}'>Voice</button>
             <button class="format-btn" data-template='${JSON.stringify(templates.image)}'>Images</button>
             <button class="format-btn" data-template='${JSON.stringify(templates.transfer)}'>Transfer</button>
-            <button class="format-btn" data-template='${JSON.stringify(templates.link)}'>Connections</button>
             <button class="format-btn" data-template='${JSON.stringify(templates.offline)}'>Offline roleplay</button>
             <!-- 【核心修改2】在这里添加新的“引用”按钮 -->
             <button class="format-btn" data-template='${JSON.stringify(templates.quote)}'>Quote</button>
@@ -677,35 +672,6 @@ case 'sticker': { // 保留花括号，让作用域更清晰
                            aiMessage = { ...baseMessage, ...msgData };
                         break;
                     
-                    case 'gomoku_move': {
-                        const gameState = runtime.gomokuState[chat.id];
-                        if (gameState) {
-                            
-                            const lastAiMoveIndex = gameState.history.findLastIndex(move => move.player === 2);
-                            
-                            if (lastAiMoveIndex > -1) {
-                                const move_to_undo = gameState.history[lastAiMoveIndex];
-                                
-                                
-                                gameState.board[move_to_undo.y][move_to_undo.x] = 0;
-                                
-                                
-                                gameState.history.splice(lastAiMoveIndex, 1);
-                                
-                                console.log(`导演模式悔棋：已撤销AI在 (${move_to_undo.x}, ${move_to_undo.y}) 的棋步。`);
-                            }
-                        }
-
-                        
-                        const x = parseInt(msgData.x);
-                        const y = parseInt(msgData.y);
-                        if (!isNaN(x) && !isNaN(y)) {
-                            handleAiGomokuMove({ x: x, y: y }, true);
-                        } else {
-                            console.warn("导演模式保存了一个无效的五子棋移动指令:", msgData);
-                        }
-                        continue;
-                    }
                     case 'update_thoughts': { 
     if (!chat.isGroup) {
         if (msgData.heartfelt_voice) {

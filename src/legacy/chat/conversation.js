@@ -1,4 +1,6 @@
+import DOMPurify from 'dompurify'
 import { pollVotes } from '../../features/chat/chat-features'
+import { loadComposerDraft } from '../../features/chat/composer-draft'
 import { bankAmount, bankCurrency } from '../../features/bank/bank'
 import { escapeHtml, imageSource } from '../../runtime/files'
 import { addMessageTools } from '../../features/chat/replies'
@@ -22,7 +24,7 @@ import { playNotificationSound } from '../home/status.js'
 import { applyLyricsBarPosition } from '../music/player.js'
 import { parseMarkdown } from '../rendering/markup.js'
 import { showScreen } from '../../app/routes'
-import { runtime } from '../runtime/state.js'
+import { controls, runtime } from '../runtime/state.js'
 
 let renderVersion = 0;
 let olderMessagesRequest;
@@ -406,8 +408,8 @@ export async function createMessageElement(msg, chat, interactive = false) {
                 const quotedSenderDisplayName = getDisplayNameInGroup(chat, msg.quote.senderName);
                 const fullQuotedContent = escapeHtml(String(msg.quote.content || '')).replace(/\n/g, '<br>');
                 quoteHtml = `
-                    <div class="quoted-message" data-original-timestamp="${msg.quote.timestamp}" style="cursor: pointer;">
-                        <div class="quoted-sender">Replying to ${quotedSenderDisplayName}:</div>
+                    <div class="quoted-message" data-original-timestamp="${escapeHtml(msg.quote.timestamp)}" style="cursor: pointer;">
+                        <div class="quoted-sender">Replying to ${escapeHtml(quotedSenderDisplayName)}:</div>
                         <div class="quoted-content">${fullQuotedContent}</div>
                     </div>
                 `;
@@ -436,9 +438,15 @@ export async function createMessageElement(msg, chat, interactive = false) {
                     <small>${escapeHtml(bankAmount(Number(msg.orderTotal), bankCurrency(runtime.db)))} · View order</small>
                 </button>`;
             } else if (msg.isOpening || msg.plainText) {
-                contentHtml = parseMarkdown(escapeHtml(String(rawContent))).replace(/\n/g, '<br>');
+                contentHtml = parseMarkdown(String(rawContent)).replace(/\n/g, '<br>');
             } else if (typeof rawContent === 'string' && rawContent.trim().startsWith('<') && rawContent.trim().endsWith('>')) {
-                contentHtml = rawContent;
+                contentHtml = DOMPurify.sanitize(rawContent, {
+                    ALLOWED_TAGS: ['div', 'span', 'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'blockquote',
+                        'pre', 'code', 'hr', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'details',
+                        'summary', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'img', 'small', 'sub', 'sup', 'mark'],
+                    ALLOWED_ATTR: ['src', 'alt', 'title', 'colspan', 'rowspan', 'open', 'dir', 'lang'],
+                    ALLOW_DATA_ATTR: false,
+                });
                 bubble.classList.add('is-raw-html'); 
             } else if (msg.type === 'offline_text' || msg.type === 'share_link' || msg.type === 'share_card' || msg.type === 'location_share' || msg.type === 'ai_image' || msg.type === 'user_photo' || msg.type === 'voice_message' || msg.type === 'transfer' || msg.type === 'waimai_request'|| msg.type === 'waimai_order'  || msg.type === 'red_packet' || msg.type === 'poll' || msg.type === 'gift' || msg.type === 'realimag' || msg.type === 'naiimag') {
                 
@@ -481,23 +489,23 @@ export async function createMessageElement(msg, chat, interactive = false) {
         finalImageUrl = 'https://s3plus.meituan.net/opapisdk/op_ticket_885190757_1756262526935_qdqqd_4uque3.jpeg'; 
     }
     
-    const mapAreaStyle = `style="background-image: url('${finalImageUrl}');"`;
-                    contentHtml = `<div class="location-share-card"><div class="card-text-area"><div class="card-text-primary">${msg.content}</div><div class="card-text-secondary">Shared Location</div></div><div class="card-map-area" ${mapAreaStyle}><div class="card-pin-icon"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 11.5C11.1716 11.5 10.5 10.8284 10.5 10C10.5 9.17157 11.1716 8.5 12 8.5C12.8284 8.5 13.5 9.17157 13.5 10C13.5 10.8284 12.8284 11.5 12 11.5Z"></path><path d="M12 2C7.92134 2 4.5 5.42134 4.5 9.5C4.5 14.5312 11.2188 21.4375 11.5938 21.8125C11.7954 22.014 12.2046 22.014 12.4062 21.8125C12.7812 21.4375 19.5 14.5312 19.5 9.5C19.5 5.42134 16.0787 2 12 2ZM12 12.5C10.6193 12.5 9.5 11.3807 9.5 10C9.5 8.61929 10.6193 7.5 12 7.5C13.3807 7.5 14.5 8.61929 14.5 10C14.5 11.3807 13.3807 12.5 12 12.5Z"></path></svg></div></div></div>`;
+    const mapAreaStyle = `style="background-image: url('${escapeHtml(imageSource(finalImageUrl))}');"`;
+                    contentHtml = `<div class="location-share-card"><div class="card-text-area"><div class="card-text-primary">${escapeHtml(msg.content)}</div><div class="card-text-secondary">Shared Location</div></div><div class="card-map-area" ${mapAreaStyle}><div class="card-pin-icon"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M12 11.5C11.1716 11.5 10.5 10.8284 10.5 10C10.5 9.17157 11.1716 8.5 12 8.5C12.8284 8.5 13.5 9.17157 13.5 10C13.5 10.8284 12.8284 11.5 12 11.5Z"></path><path d="M12 2C7.92134 2 4.5 5.42134 4.5 9.5C4.5 14.5312 11.2188 21.4375 11.5938 21.8125C11.7954 22.014 12.2046 22.014 12.4062 21.8125C12.7812 21.4375 19.5 14.5312 19.5 9.5C19.5 5.42134 16.0787 2 12 2ZM12 12.5C10.6193 12.5 9.5 11.3807 9.5 10C9.5 8.61929 10.6193 7.5 12 7.5C13.3807 7.5 14.5 8.61929 14.5 10C14.5 11.3807 13.3807 12.5 12 12.5Z"></path></svg></div></div></div>`;
                 } else if (msg.type === 'user_photo' || msg.type === 'ai_image') {
                     bubble.classList.add('is-ai-image', 'is-card-like');
                     const altText = msg.type === 'user_photo' ? "用户描述的照片" : "AI生成的图片";
                     
                     
                     const imageUrl = runtime.state.globalSettings.enableAiDrawing && msg.image_prompt 
-                        ? `https://image.pollinations.ai/prompt/${msg.image_prompt}` 
+                        ? `https://image.pollinations.ai/prompt/${encodeURIComponent(msg.image_prompt)}`
                         : 'https://i.postimg.cc/KYr2qRCK/1.jpg'; 
 
                     
-                    contentHtml = `<img src="${imageUrl}" class="ai-generated-image" alt="${altText}" data-description="${msg.content}">`;
-                } else if (msg.type === 'naiimag') {
+                    contentHtml = `<img src="${escapeHtml(imageUrl)}" class="ai-generated-image" alt="${altText}" data-description="${escapeHtml(msg.content)}">`;
+                } else if (msg.type === 'naiimag' || msg.type === 'realimag') {
                     // NovelAI图片渲染（复用realimag样式）
                     bubble.classList.add('is-realimag', 'is-card-like');
-                    contentHtml = `<img src="${msg.imageUrl}" class="realimag-image" alt="NovelAI图片分享" loading="lazy" onerror="this.src='https://i.postimg.cc/KYr2qRCK/1.jpg'; this.alt='图片加载失败';" title="${msg.fullPrompt || msg.prompt || 'NovelAI生成'}">`;
+                    contentHtml = `<img src="${escapeHtml(msg.imageUrl)}" class="realimag-image" alt="NovelAI图片分享" loading="lazy" onerror="this.src='https://i.postimg.cc/KYr2qRCK/1.jpg'; this.alt='图片加载失败';" title="${escapeHtml(msg.fullPrompt || msg.prompt || 'NovelAI生成')}">`;
                 } else if (msg.type === 'voice_message') {
     bubble.classList.add('is-voice-message', 'is-card-like');
     const duration = Math.max(1, Math.round((msg.content || '').length / 5));
@@ -523,7 +531,7 @@ export async function createMessageElement(msg, chat, interactive = false) {
         const voiceId = chat.settings.minimaxVoiceId || 'female-shaonv-jingpin';
         
         
-        const voiceIdAttribute = canPlayTTS ? `data-voice-id="${voiceId}"` : '';
+        const voiceIdAttribute = canPlayTTS ? `data-voice-id="${escapeHtml(voiceId)}"` : '';
 
         contentHtml = `
             <div class="voice-message-body" data-text="${encodeURIComponent(msg.content)}" ${voiceIdAttribute}>
@@ -662,17 +670,17 @@ export async function createMessageElement(msg, chat, interactive = false) {
                     } else {
                         headerText = `Gift for ${isUser ? chat.name : chat.settings.myNickname || 'You'}`;
                     }
-                    const previewItems = msg.items.slice(0, 3); let previewHtml = ''; previewItems.forEach(item => { previewHtml += `<div class="gift-preview-item"><img src="${escapeHtml(imageSource(String(item.imageUrl ?? "")))}" class="gift-preview-img"><span class="gift-preview-name">${escapeHtml(String(item.name))}</span><span class="gift-preview-quantity">x${item.quantity}</span></div>`; });
+                    const previewItems = msg.items.slice(0, 3); let previewHtml = ''; previewItems.forEach(item => { previewHtml += `<div class="gift-preview-item"><img src="${escapeHtml(imageSource(String(item.imageUrl ?? "")))}" class="gift-preview-img"><span class="gift-preview-name">${escapeHtml(String(item.name))}</span><span class="gift-preview-quantity">x${escapeHtml(item.quantity)}</span></div>`; });
                     const itemCount = msg.items.length;
                     contentHtml = `<div class="gift-card"><div class="gift-header"><svg class="gift-header-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-2.18a4 4 0 0 0-7.64 0H8a4 4 0 0 0-4 4v2h20V10a4 4 0 0 0-4-4zM8 4a2 2 0 1 1-2 2a2 2 0 0 1 2-2zm12 0a2 2 0 1 1-2 2a2 2 0 0 1 2-2zM4 14v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6H4z"></path></svg><span class="gift-header-text">${escapeHtml(headerText)}</span></div><div class="gift-items-preview">${previewHtml}</div><div class="gift-footer">${itemCount} ${itemCount === 1 ? 'item' : 'items'} · View</div></div>`;
                 }
             } else {
                 const content = String(rawContent);
                 if (Array.isArray(msg.content) && msg.content[0]?.type === 'image_url') {
-                    contentHtml = `<img src="${msg.content[0].image_url.url}" class="chat-image">`;
+                    contentHtml = `<img src="${escapeHtml(msg.content[0].image_url.url)}" class="chat-image">`;
                 } else if (runtime.STICKER_REGEX.test(content)) {
                     bubble.classList.add('is-sticker', 'is-card-like');
-                    contentHtml = `<img src="${content}" alt="${msg.meaning || 'Sticker'}" class="sticker-image">`;
+                    contentHtml = `<img src="${escapeHtml(content)}" alt="${escapeHtml(msg.meaning || 'Sticker')}" class="sticker-image">`;
                 } else {
                     contentHtml = parseMarkdown(processMentions(content, chat)).replace(/\n/g, '<br>');
                 }
@@ -744,6 +752,10 @@ export async function openChat(chatId) {
             runtime.state.activeChatId = chatId;
             const chat = runtime.state.chats[chatId];
             if (!chat) return;
+            if (controls.chatInput) {
+                controls.chatInput.value = loadComposerDraft(chat.id, chat.conversationId) ?? '';
+                controls.chatInput.style.height = 'auto';
+            }
         
             if (chat.unreadCount > 0) {
                 chat.unreadCount = 0;
@@ -772,11 +784,9 @@ export async function openChat(chatId) {
             
             
             const shoppingBtn = document.getElementById('open-shopping-btn');
-            const gomokuBtn = document.getElementById('gomoku-btn');
 
-        if (shoppingBtn && gomokuBtn && propelBtn) {
+        if (shoppingBtn && propelBtn) {
             shoppingBtn.style.display = 'flex';
-            gomokuBtn.style.display = isGroup ? 'none' : 'flex';
 
 
             

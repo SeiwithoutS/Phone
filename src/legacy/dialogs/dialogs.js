@@ -60,7 +60,8 @@ function describe(title, message) {
     runtime.modalTitle.textContent = title;
     const text = document.createElement('div');
     text.style.whiteSpace = 'pre-wrap';
-    text.innerHTML = message;
+    if (message instanceof Node) text.append(message);
+    else text.textContent = message;
     runtime.modalBody.append(text);
 }
 

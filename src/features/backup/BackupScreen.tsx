@@ -16,7 +16,8 @@ const categories = {
   'Home and appearance': ['homeWidgets', 'appearancePresets', 'globalSettings'],
   'Shopping': ['shoppingProducts', 'shoppingCategories'],
   'Bank and orders': ['bankAccounts', 'bankTransfers', 'marketOrders'],
-  'Music and reading': ['musicLibrary', 'readingLibrary'],
+  'Music and reading': ['musicLibrary', 'readingLibrary', 'readingSettings'],
+  'Calendar': ['calendarEvents', 'calendarSettings'],
   'API and device settings': ['apiConfig', 'apiPresets', 'deviceSettings'],
 } as const satisfies Record<string, readonly TableName[]>
 const groups = Object.entries(categories)
@@ -40,12 +41,13 @@ export function BackupScreen({ database }: { database?: LocalDatabase }) {
 
   async function download() {
     const names = groups.flatMap(([label, tables]) => selected.includes(label) ? [...tables] : [])
-    if (!names.length) return
+    if (!database || !names.length) return
     setBusy(true)
     setNotice('')
     try {
       const partial = names.length !== Object.keys(schema).length
       const url = '/api/backup.zip' + (partial ? '?' + new URLSearchParams({ tables: names.join(',') }) : '')
+      await database.waitForPendingWrites()
       const result = await fetch(url)
       if (!result.ok) throw new Error('Export failed')
       const href = URL.createObjectURL(await result.blob())

@@ -1,0 +1,46 @@
+.chat-screenshot {
+  position: absolute;
+  top: 0;
+  left: -100000px;
+  display: block;
+  height: auto;
+  color: var(--text-primary);
+  background: var(--secondary-bg);
+  background-position: center;
+  background-size: cover;
+  pointer-events: none;
+}
+
+.chat-screenshot-title {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--secondary-bg);
+  text-align: center;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+#chat-interface-screen .chat-screenshot .chat-screenshot-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 16px 14px 20px;
+  overflow: visible;
+}
+
+.chat-screenshot .message-wrapper {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+#chat-interface-screen .chat-screenshot .message-bubble > .content {
+  min-width: 0;
+  max-width: 100%;
+  padding-inline-end: 10px;
+  overflow-wrap: anywhere;
+}
+
+.chat-screenshot .message-bubble::after { display: none; }

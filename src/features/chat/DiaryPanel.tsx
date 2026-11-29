@@ -12,7 +12,7 @@ const sampleEntry = {
 }
 
 function diaryDocument(entry: Pick<DiaryEntry, 'title' | 'content'>, css: string) {
-  const paragraphs = entry.content.split(/\r?\n/).map(line => '<p>' + (parseMarkdown(escapeHtml(line)) || '&nbsp;') + '</p>').join('')
+  const paragraphs = entry.content.split(/\r?\n/).map(line => '<p>' + (parseMarkdown(line) || '&nbsp;') + '</p>').join('')
   const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
   const style = css.replace(/<\/style/gi, '\\3c /style')
   return `<!doctype html><html data-theme="${theme}"><head><meta charset="UTF-8">

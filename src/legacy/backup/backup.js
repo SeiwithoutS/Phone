@@ -8,7 +8,7 @@ import { runtime } from '../runtime/state.js'
 export async function cleanupRedundantData() {
     const confirmed = await showCustomConfirm(
         "Clean Up Unused Data?",
-        "Clean up orphaned posts, comments and memories linked to deleted characters? This is permanent. NPC data is kept.<br><br>Export a backup before continuing.",
+        "Clean up orphaned posts, comments and memories linked to deleted characters? This is permanent. NPC data is kept.\n\nExport a backup before continuing.",
         { confirmButtonClass: 'btn-danger', confirmText: "Confirm Cleanup" }
     );
 
@@ -144,11 +144,13 @@ export async function cleanupRedundantData() {
 
 const legacySingletons = new Set(['apiConfig', 'globalSettings', 'musicLibrary', 'qzoneSettings'])
 
-function readBackup(data) {
-    if (data?.version === 1 && data.tables && typeof data.tables === 'object') {
+export function readBackup(data, knownTables) {
+    if (data?.version === 1 && data.tables !== undefined) {
+        if (data.tables === null || typeof data.tables !== 'object' || Array.isArray(data.tables) ||
+            (data.partial !== undefined && typeof data.partial !== 'boolean')) throw new Error('Invalid backup format.');
         const records = new Map();
         const nextIds = new Map();
-        for (const table of runtime.db.tables) {
+        for (const table of knownTables) {
             if (!Object.hasOwn(data.tables, table.name)) continue;
             const rows = data.tables[table.name]?.rows;
             const nextId = data.tables[table.name]?.nextId;
@@ -167,7 +169,7 @@ function readBackup(data) {
     if (!Array.isArray(source?.chats)) throw new Error('This file is not an EPhone backup.');
 
     const records = new Map();
-    for (const table of runtime.db.tables) {
+    for (const table of knownTables) {
         if (!Object.hasOwn(source, table.name)) continue;
         const value = source[table.name];
         if (Array.isArray(value)) records.set(table.name, value);
@@ -195,7 +197,7 @@ export async function handleSmartImport(file) {
         } else {
             contents = await file.text();
         }
-        const { records: tables, nextIds, partial } = readBackup(JSON.parse(contents));
+        const { records: tables, nextIds, partial } = readBackup(JSON.parse(contents), runtime.db.tables);
         const confirmed = await showCustomConfirm(
             'Restore Backup?',
             partial ? 'Restore the data categories included in this file? Their current records will be replaced.'

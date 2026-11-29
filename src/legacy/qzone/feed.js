@@ -1,3 +1,5 @@
+import { escapeHtml } from '../../runtime/files'
+import { postReactions, renderOriginalPostContent } from './post-content.js'
 import { preferences } from '../storage/preferences.js'
 import { updateBackButtonUnreadCount } from '../backup/backup.js'
 import { createCountdownCard, startAllCountdownTimers } from '../chat/attachments.js'
@@ -45,7 +47,7 @@ export function formatPostTimestamp(timestamp) {
                 }
 
 export async function createOrUpdatePostElement(post) { 
-            const existingPostContainer = document.querySelector(`.qzone-post-container[data-post-id="${post.id}"]`);
+            const existingPostContainer = document.querySelector(`.qzone-post-container[data-post-id="${CSS.escape(String(post.id))}"]`);
             const isUpdating = !!existingPostContainer;
             
             const postContainer = isUpdating ? existingPostContainer : document.createElement('div');
@@ -89,46 +91,10 @@ export async function createOrUpdatePostElement(post) {
             }
             
         
-function renderOriginalPostContent(targetPost) {
-            let innerContentHtml = '';
-            const publicTextHtml = targetPost.publicText ? `<div class="post-content">${parseMarkdown(targetPost.publicText).replace(/\n/g, '<br>')}</div>` : '';
-
-            if (targetPost.type === 'shuoshuo') {
-                innerContentHtml = `<div class="post-content" style="margin-bottom: 10px;">${parseMarkdown(targetPost.content).replace(/\n/g, '<br>')}</div>`;
-            } else if (targetPost.type === 'image_post' && targetPost.imageUrl) {
-                
-                innerContentHtml = publicTextHtml ? `${publicTextHtml}<div style="margin-top:10px;"><img src="${targetPost.imageUrl}" class="chat-image"></div>` : `<img src="${targetPost.imageUrl}" class="chat-image">`;
-            } else if (targetPost.type === 'text_image') {
-                
-                const postImageUrl = runtime.state.globalSettings.enableAiDrawing && targetPost.image_prompt ? `https://image.pollinations.ai/prompt/${targetPost.image_prompt}` : 'https://i.postimg.cc/KYr2qRCK/1.jpg';
-                innerContentHtml = publicTextHtml ? `${publicTextHtml}<div style="margin-top:10px;"><img src="${postImageUrl}" class="chat-image" style="cursor: pointer;" data-hidden-text="${targetPost.hiddenContent}"></div>` : `<img src="${postImageUrl}" class="chat-image" style="cursor: pointer;" data-hidden-text="${targetPost.hiddenContent}">`;
-            }
-
-            else if (targetPost.type === 'naiimag') {
-                // NovelAI图片动态渲染（支持多图布局，最多2张）
-                const imageUrls = targetPost.imageUrls || (targetPost.imageUrl ? [targetPost.imageUrl] : []);
-                
-                if (imageUrls.length > 0) {
-                    const imageCount = imageUrls.length;
-                    let imagesHtml = '';
-                    
-                    // 使用统一的多图布局（包括单张图片）
-                    imagesHtml = `<div class="post-images-grid grid-${imageCount}">`;
-                    imageUrls.forEach((url, index) => {
-                        imagesHtml += `<img src="${url}" class="naiimag-image" alt="图片${index + 1}" loading="lazy" onerror="this.src='https://i.postimg.cc/KYr2qRCK/1.jpg'; this.alt='图片加载失败';">`;
-                    });
-                    imagesHtml += '</div>';
-                    
-                    innerContentHtml = publicTextHtml ? `${publicTextHtml}${imagesHtml}` : imagesHtml;
-                }
-            }
-            return innerContentHtml;
-        }
-        
             let mainContentHtml;
         
             if (post.type === 'repost') {
-                const repostCommentHtml = post.repostComment ? `<div class="post-content">${post.repostComment.replace(/\n/g, '<br>')}</div>` : '';
+                const repostCommentHtml = post.repostComment ? `<div class="post-content">${escapeHtml(post.repostComment).replace(/\n/g, '<br>')}</div>` : '';
                 let originalAuthorAvatar = runtime.defaultAvatar;
                 let originalAuthorNickname = '原作者';
                 if (post.originalPost.authorId === 'user') {
@@ -145,9 +111,9 @@ function renderOriginalPostContent(targetPost) {
                     ${repostCommentHtml}
                     <div class="reposted-content-wrapper">
                         <div class="post-header">
-                            <img src="${originalAuthorAvatar}" class="post-avatar">
+                            <img src="${escapeHtml(originalAuthorAvatar)}" class="post-avatar">
                             <div class="post-info">
-                                <span class="post-nickname">@${originalAuthorNickname}</span>
+                                <span class="post-nickname">@${escapeHtml(originalAuthorNickname)}</span>
                                 <span class="post-timestamp">${formatPostTimestamp(post.originalPost.timestamp)}</span>
                             </div>
                         </div>
@@ -158,55 +124,7 @@ function renderOriginalPostContent(targetPost) {
                 mainContentHtml = `<div class="post-main-content">${renderOriginalPostContent(post)}</div>`;
             }
         
-            let likesHtml = '';
-            if (post.likes && post.likes.length > 0) {
-                const displayLikes = post.likes.map(name => getDisplayNameByOriginalName(name)).join('、');
-                likesHtml = `<div class="post-likes-section"><svg class="like-icon" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span>${displayLikes} 觉得很赞</span></div>`;
-            }
-        
-        
-            let commentsHtml = '';
-            if (post.comments && post.comments.length > 0) {
-                commentsHtml = '<div class="post-comments-container">';
-                post.comments.forEach((comment, index) => {
-                    
-                    if (typeof comment === 'object' && comment !== null && comment.commenterName) {
-                        const commenterOriginalName = comment.commenterName;
-                        
-                        const commenterDisplayName = getDisplayNameByOriginalName(commenterOriginalName);
-                        
-                        let innerCommentContent;
-                        if (runtime.STICKER_REGEX.test(comment.text)) {
-                            innerCommentContent = `<img src="${comment.text}" class="comment-sticker" alt="sticker">`;
-                        } else {
-                            innerCommentContent = parseMarkdown(comment.text);
-                        }
-        
-                        let commentLineHtml = '';
-                        
-                        if (comment.replyTo) {
-                            const repliedToDisplayName = getDisplayNameByOriginalName(comment.replyTo);
-                            commentLineHtml = `<span class="commenter-name">${commenterDisplayName}</span> Response <span class="commenter-name">${repliedToDisplayName}</span>: ${innerCommentContent}`;
-                        } else {
-                            commentLineHtml = `<span class="commenter-name">${commenterDisplayName}</span>: ${innerCommentContent}`;
-                        }
-                        
-                        commentsHtml += `<div class="comment-item" data-post-id="${post.id}" data-commenter-original-name="${commenterOriginalName}" data-commenter-display-name="${commenterDisplayName}">
-                                            <div class="comment-text">${commentLineHtml}</div>
-                                            <span class="comment-delete-btn" data-comment-index="${index}">×</span>
-                                         </div>`;
-        
-                    } else {
-                        
-                        commentsHtml += `<div class="legacy-comment-item">
-                                            <span class="comment-text">${String(comment)}</span>
-                                         </div>`;
-                    }
-                });
-                commentsHtml += '</div>';
-            }
-          
-        
+            const reactions = postReactions(post);
             const userOriginalName = runtime.state.qzoneSettings.nickname;
             const isLikedByUser = post.likes && post.likes.includes(userOriginalName);
             const isFavoritedByUser = runtime.state.favoritedPostIds && runtime.state.favoritedPostIds.has(post.id); 
@@ -221,9 +139,9 @@ function renderOriginalPostContent(targetPost) {
             
             postEl.innerHTML = `
                 <div class="post-header">
-                    <img src="${authorAvatar}" class="post-avatar" data-author-id="${post.authorId}">
+                    <img src="${escapeHtml(authorAvatar)}" class="post-avatar" data-author-id="${escapeHtml(post.authorId)}">
                     <div class="post-info">
-                        <span class="post-nickname">${authorNickname}</span>
+                        <span class="post-nickname">${escapeHtml(authorNickname)}</span>
                         <span class="post-timestamp">${formatPostTimestamp(post.timestamp)}</span>
                     </div>
                     <div class="post-actions-btn">…</div>
@@ -234,11 +152,10 @@ function renderOriginalPostContent(targetPost) {
                     <span class="action-icon like ${isLikedByUser ? 'active' : ''}"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></span>
                     <span class="action-icon favorite ${isFavoritedByUser ? 'active' : ''}"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg></span>
                 </div>
-                ${likesHtml}
-                ${commentsHtml}
+                ${reactions}
                 <div class="post-footer">
                     <div class="comment-section">
-                        <img src="${commentAvatar}" class="comment-avatar">
+                        <img src="${escapeHtml(commentAvatar)}" class="comment-avatar">
                         <input type="text" class="comment-input" placeholder="Write a comment…">
                         <button class="comment-sticker-btn">
         <svg viewBox="0 0 24 24">
@@ -269,7 +186,7 @@ export async function updateSinglePostInDOM(postId) {
             const postData = await runtime.db.qzonePosts.get(postId);
             if (!postData) {
                 
-                const postContainer = document.querySelector(`.qzone-post-container[data-post-id="${postId}"]`);
+                const postContainer = document.querySelector(`.qzone-post-container[data-post-id="${CSS.escape(String(postId))}"]`);
                 if (postContainer) {
                     postContainer.remove();
                 }
@@ -750,7 +667,7 @@ export function createMemoryCard(memory) {
             card.innerHTML = `
                 <div class="header">
                     <div class="date">${dateString}</div>
-                    <div class="author">${titleHtml}</div>
+                    <div class="author">${escapeHtml(titleHtml)}</div>
                 </div>
                 <div class="content">${contentHtml}</div>
             `;
@@ -835,7 +752,7 @@ export async function openClearPostsSelectorModal() {
         item.dataset.targetId = opt.value;
         item.innerHTML = `
             <div class="checkbox"></div>
-            <span class="name">${opt.text}</span>
+            <span class="name">${escapeHtml(opt.text)}</span>
         `;
         listEl.appendChild(item);
     });

@@ -4,7 +4,6 @@ import { toggleTheme } from '../appearance/theme.js'
 import { showCallTranscript } from '../calls/calls.js'
 import { renderCallHistoryScreen } from '../chat/attachments.js'
 import { sendLocationShare } from '../chat/messages.js'
-import { openShareLinkModal, sendUserLinkShare } from '../chat/sharing.js'
 import { showCustomAlert, showCustomConfirm, showCustomPrompt } from '../dialogs/dialogs.js'
 import { displayFilteredFavorites } from './favorites.js'
 import { closeQzoneStickerPanel, renderQzoneScreen, resetCreatePostModal, saveQzoneSettings, sendQzoneStickerComment } from './feed.js'
@@ -364,14 +363,6 @@ document.addEventListener('click', (e) => {
                 closeQzoneStickerPanel();
             }
         });
-
-document.getElementById('share-link-btn').addEventListener('click', openShareLinkModal);
-
-document.getElementById('cancel-share-link-btn').addEventListener('click', () => {
-                document.getElementById('share-link-modal').classList.remove('visible');
-            });
-
-document.getElementById('confirm-share-link-btn').addEventListener('click', sendUserLinkShare);
 
 document.getElementById('theme-toggle-switch').addEventListener('change', toggleTheme);
 

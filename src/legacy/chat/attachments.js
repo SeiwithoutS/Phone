@@ -66,20 +66,18 @@ export async function showWaimaiDetails(timestamp) {
         return;
     }
     
-    let detailsHtml = '';
+    const itemDetails = [
+        `Item: ${message.productInfo ?? ''}`,
+        `Amount: ¥${Number(message.amount).toFixed(2)}`,
+    ];
+    let details;
 
     if (message.type === 'waimai_request') {
         
         const statusText = waimaiPaymentStatus(message);
         const paidBy = !chat.isGroup && message.paidBy === '我' ? chat.settings.myNickname || 'You' : message.paidBy;
         const payer = getDisplayNameInGroup(chat, paidBy);
-        detailsHtml = `
-            <div style="text-align: left; font-size: 0.9375rem; line-height: 1.8;">
-                <strong>Item:</strong> ${escapeHtml(String(message.productInfo ?? ''))}<br>
-                <strong>Amount:</strong> ¥${Number(message.amount).toFixed(2)}<br>
-                <strong>Status:</strong> ${statusText}${message.status === 'paid' && payer ? ` by ${escapeHtml(String(payer))}` : ''}
-            </div>
-        `;
+        details = [...itemDetails, `Status: ${statusText}${message.status === 'paid' && payer ? ` by ${payer}` : ''}`];
     } else if (message.type === 'waimai_order') {
         
         let senderDisplayName;
@@ -103,17 +101,10 @@ export async function showWaimaiDetails(timestamp) {
         }
         
 
-        detailsHtml = `
-            <div style="text-align: left; font-size: 0.9375rem; line-height: 1.8;">
-                <strong>From:</strong> ${escapeHtml(String(senderDisplayName))}<br>
-                <strong>To:</strong> ${escapeHtml(String(recipientDisplayName))}<br>
-                <strong>Item:</strong> ${escapeHtml(String(message.productInfo ?? ''))}<br>
-                <strong>Amount:</strong> ¥${Number(message.amount).toFixed(2)}
-            </div>
-        `;
+        details = [`From: ${senderDisplayName}`, `To: ${recipientDisplayName}`, ...itemDetails];
     }
 
-    await showCustomAlert("Order Details", detailsHtml);
+    await showCustomAlert("Order Details", details.join('\n'));
 }
 
 export async function handleWaimaiResponse(originalTimestamp, choice) {
@@ -301,8 +292,8 @@ export function createCountdownCard(countdown) {
             const targetDateString = targetDate.toLocaleString('zh-CN', { dateStyle: 'full', timeStyle: 'short' });
         
             card.innerHTML = `
-                <div class="title">${countdown.description}</div>
-                <div class="timer" data-target-date="${countdown.targetDate}">--d --h --m --s</div>
+                <div class="title">${escapeHtml(countdown.description)}</div>
+                <div class="timer" data-target-date="${escapeHtml(countdown.targetDate)}">--d --h --m --s</div>
                 <div class="target-date">Target date: ${targetDateString}</div>
             `;
             addLongPressListener(card, async () => {
@@ -864,34 +855,19 @@ export async function endPoll(timestamp) {
         }
 
 export function showPollResults(timestamp) {
-            const chat = runtime.state.chats[runtime.state.activeChatId];
-            const poll = chat.history.find(m => m.timestamp === timestamp);
-            if (!poll || !poll.isClosed) return;
-        
-            let resultsHtml = `<p><strong>${escapeHtml(String(poll.question))}</strong></p><hr style="opacity: 0.2; margin: 10px 0;">`;
-            
-            if (Object.keys(poll.votes ?? {}).length === 0) {
-                resultsHtml += '<p style="color: #8a8a8a;">No votes yet.</p>';
-            } else {
-                poll.options.forEach(option => {
-                    const voters = pollVotes(poll.votes, option);
-                    
-                    
-                    const displayVoters = voters.map(originalName => getDisplayNameInGroup(chat, originalName)).join(', ');
-        
-                    resultsHtml += `
-                        <div style="margin-bottom: 15px;">
-                            <p style="font-weight: 500; margin: 0 0 5px 0;">${escapeHtml(String(option))} (${voters.length} ${voters.length === 1 ? 'vote' : 'votes'})</p>
-                            <p style="font-size: 0.8125rem; color: var(--text-secondary); margin: 0; line-height: 1.5;">
-                                ${voters.length > 0 ? escapeHtml(displayVoters) : 'No votes'}
-                            </p>
-                        </div>
-                    `;
-                });
-            }
-        
-            showCustomAlert("Poll Results", resultsHtml);
-        }
+    const chat = runtime.state.chats[runtime.state.activeChatId];
+    const poll = chat?.history.find(message => message.timestamp === timestamp);
+    if (!poll?.isClosed) return;
+
+    const results = Object.keys(poll.votes ?? {}).length === 0
+        ? ['No votes yet.']
+        : poll.options.map(option => {
+            const voters = pollVotes(poll.votes, option);
+            const names = voters.map(name => getDisplayNameInGroup(chat, name)).join(', ');
+            return `${option} (${voters.length} ${voters.length === 1 ? 'vote' : 'votes'})\n${names || 'No votes'}`;
+        });
+    showCustomAlert('Poll Results', [poll.question, ...results].join('\n\n'));
+}
 
 export function cancelReplyMode() {
             runtime.currentReplyContext = null;

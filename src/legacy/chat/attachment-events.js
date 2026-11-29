@@ -9,8 +9,6 @@ import { showScreen } from '../../app/routes'
 import { showCustomConfirm, showCustomPrompt } from '../dialogs/dialogs.js'
 import { closePersonaEditor, closePersonaLibrary, deletePersonaPreset, hidePresetActions, openPersonaEditorForCreate, openPersonaEditorForEdit, openPersonaLibrary, savePersonaPreset } from '../personas/personas.js'
 import { renderMemoriesScreen } from '../qzone/feed.js'
-import { renderStickerPanel } from '../stickers/stickers.js'
-import { importStickers, loadStickers, readStickerFile } from '../../features/stickers/library'
 import { switchToChatListView } from '../app/screen-effects.js'
 import { controls } from '../runtime/state.js'
 import { runtime } from '../runtime/state.js'
@@ -18,28 +16,6 @@ import { fileDataUrl, imageSource } from '../../runtime/files'
 import { maySendImages } from '../../features/api/image-input'
 
 export function bindChatAttachmentEvents() {
-  document.getElementById('upload-sticker-btn').addEventListener('click', () => document.getElementById('sticker-upload-input').click());
-
-document.getElementById('sticker-upload-input').addEventListener('change', async event => {
-    const file = event.target.files[0];
-    event.target.value = '';
-    if (!file) return;
-    try {
-        const sticker = await readStickerFile(file);
-        const name = await showCustomPrompt('Name sticker', 'Enter a name for this sticker', sticker.name);
-        if (name === null) return;
-        if (!name.trim()) throw new Error('Enter a sticker name.');
-        const categories = await runtime.db.stickerCategories.toArray();
-        const category = categories.find(item => String(item.id) === String(runtime.activeStickerCategoryId));
-        await importStickers(runtime.db, [{ ...sticker, name: name.trim() }], category?.id ?? null);
-        await loadStickers(runtime.db);
-        if (runtime.activeStickerCategoryId === 'assigned') runtime.activeStickerCategoryId = 'all';
-        await renderStickerPanel();
-    } catch (error) {
-        alert(error.message);
-    }
-});
-
 document.getElementById('upload-image-btn').addEventListener('click', () => document.getElementById('image-upload-input').click());
 
 document.getElementById('image-upload-input').addEventListener('change', async event => {
@@ -218,6 +194,12 @@ export function bindGroupAttachments() {
         });
 
 document.getElementById('memories-back-btn').addEventListener('click', () => switchToChatListView('messages-view'));
+
+document.getElementById('add-countdown-btn').addEventListener('click', () => {
+    document.getElementById('countdown-title-input').value = '';
+    document.getElementById('countdown-date-input').value = '';
+    document.getElementById('create-countdown-modal').classList.add('visible');
+});
 
 document.getElementById('confirm-create-countdown-btn').addEventListener('click', async () => {
             const title = document.getElementById('countdown-title-input').value.trim();

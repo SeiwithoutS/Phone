@@ -1,7 +1,9 @@
 import { runtime } from '../runtime/state.js'
 import { recoverLegacyNickname } from '../../features/chat/user-identity'
+import { recoverStickerFolders } from '../../features/stickers/library'
 
 export async function loadAllDataFromDB() {
+    await recoverStickerFolders(runtime.db);
     const [
         chatsArr, apiConfig, loadedGlobalSettings, userStickers, worldBooks, lorebooks,
         musicLib, personaPresets, qzoneSettings, initialFavorites,

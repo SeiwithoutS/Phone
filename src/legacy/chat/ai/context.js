@@ -1,4 +1,5 @@
 import { resolveTimeZone } from '../../../features/chat/location'
+import { calendarReplyContext } from '../../../features/calendar/reminders'
 import { effectiveReplyRules } from '../../../features/chat/reply-rules'
 import { isUserMessage, replyForUser } from '../../../features/chat/reply-turns'
 import { latestUserTurn } from '../../../features/context/budget'
@@ -6,8 +7,6 @@ import { bankCurrency } from '../../../features/bank/bank'
 import { photoPromptContent } from '../../../features/api/image-input'
 import { formatTimestampForAI, getTimeOfDayGreeting } from '../../../features/chat/format'
 import { getDisplayNameInGroup } from '../groups.js'
-import { formatGomokuStateForAI } from '../../gomoku/gomoku.js'
-import { formatReadingStateForAI } from '../../home/status.js'
 import { getGroupStickerContextForPrompt, getStickerContextForPrompt } from '../../stickers/stickers.js'
 import { runtime } from '../../runtime/state.js'
 import { buildGroupReplyPrompt, buildOfflineReplyPrompt, buildOnlineReplyPrompt } from './prompts.js'
@@ -29,7 +28,9 @@ export async function buildChatReplyContext(chat, chatId, { alternate = false } 
 
     const selectedTimeZone = resolveTimeZone(chat.isGroup ? '' : chat.settings.characterLocation, chat.settings.timeZone).zone;
 
-    const currentTime = now.toLocaleString('en-GB', { timeZone: selectedTimeZone, dateStyle: 'full', timeStyle: 'short' });
+    const calendar = await calendarReplyContext(runtime.db, chat.settings.calendarReminders, now);
+    const currentTime = calendar?.currentTime(selectedTimeZone) ??
+        now.toLocaleString('en-GB', { timeZone: selectedTimeZone, dateStyle: 'full', timeStyle: 'short' });
 
     const timeOfDayGreeting = getTimeOfDayGreeting(now, selectedTimeZone);
     let systemPrompt, afterMiniPrompts, messagesPayload;
@@ -58,7 +59,6 @@ ${transcriptText}
         }
     }
 
-    const gomokuContext = formatGomokuStateForAI(runtime.gomokuState[chatId]);
 
     let musicContext = '';
     if (runtime.musicState.isActive && runtime.musicState.activeChatId === chatId) {
@@ -88,7 +88,7 @@ ${transcriptText}
     }
 
     const historySlice = chat.history.filter(message => !message.isTemporary);
-    const activitySources = [callTranscriptContext, musicContext, formatReadingStateForAI(chatId), gomokuContext];
+    const activitySources = [callTranscriptContext, musicContext];
     if (chat.isGroup) {
 
         let timeContextText = '';
@@ -526,5 +526,6 @@ ${transcriptText}
             }
         }
     }
+    if (calendar) systemPrompt += '\n\n' + calendar.instructions;
     return { systemPrompt, afterMiniPrompts, messagesPayload, activitySources };
 }

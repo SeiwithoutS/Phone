@@ -3,6 +3,9 @@ import { matchRoutes } from 'react-router-dom'
 export const screenPaths = {
   "home-screen": "/",
   "backup-screen": "/backup",
+  "book-screen": "/book",
+  "book-reader-screen": "/book/read/:readingBookId",
+  "calendar-screen": "/calendar",
   "bank-screen": "/bank",
   "market-screen": "/market",
   "chat-list-screen": "/chats",
@@ -66,7 +69,7 @@ export function resolveScreen(pathname: string) {
 }
 
 type ScreenState = { bookId?: string | number; chatListView?: 'npc-list-view'; socialActorId?: string; stickerChatId?: string; contextChatId?: string;
-  chatId?: string; chatSettingsTab?: 'Features'; from?: 'chat' | 'bank'; food?: boolean }
+  stickerTab?: 'device'; stickerFolderKey?: string; chatId?: string; chatSettingsTab?: 'Features'; from?: 'chat' | 'bank'; food?: boolean }
 type NavigateScreen = (id: ScreenId, state?: ScreenState) => void
 let navigateScreen: NavigateScreen | undefined
 

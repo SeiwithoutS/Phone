@@ -109,8 +109,10 @@ const deleteSelection = new Set();
 function refreshSelection() {
     const removing = deleteMode ? deleteSelection : runtime.selectedMessages;
     const removeButton = document.getElementById('selection-erase-btn');
+    const screenshotButton = document.getElementById('selection-screenshot-btn');
     document.getElementById('selection-count').textContent = removing.size + ' selected';
     removeButton.disabled = removing.size === 0 || removeButton.getAttribute('aria-busy') === 'true';
+    screenshotButton.disabled = runtime.selectedMessages.size === 0 || screenshotButton.getAttribute('aria-busy') === 'true';
     removeButton.textContent = deleteMode ? 'Delete (' + removing.size + ')' : 'Delete Permanently';
     document.querySelectorAll('#chat-messages .qq-message-checkbox').forEach(checkbox => checkbox.syncSelection());
 }
