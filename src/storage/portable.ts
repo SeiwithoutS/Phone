@@ -1,6 +1,6 @@
 const binaryTag = '$eephoneBinary'
 
-const encodeBytes = (bytes: Uint8Array & { toBase64?: () => string }) => {
+export const encodeBytes = (bytes: Uint8Array & { toBase64?: () => string }) => {
   if (bytes.toBase64) return bytes.toBase64()
   const parts = []
   for (let index = 0; index < bytes.length; index += 8192) {

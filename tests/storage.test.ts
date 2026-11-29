@@ -15,6 +15,12 @@ import { formatChatActionNotice } from '../src/features/chat/action-notices.js'
 import { changeCharacterNickname, describeUserIdentity, recoverLegacyNickname } from '../src/features/chat/user-identity.js'
 import { decodePortable, encodePortable } from '../src/storage/portable.js'
 import { parseStickerCatalog } from '../src/features/stickers/pack-catalog.js'
+import { backupGroups } from '../shared/backup.js'
+import { schema } from '../shared/storage.js'
+
+test('Backup groups cover each persistent table exactly once', () => {
+  assert.deepEqual(backupGroups.flatMap(([, , tables]) => [...tables]).sort(), Object.keys(schema).sort())
+})
 
 test('GitHub sticker packs preserve image filenames and reject duplicate or unsafe paths', () => {
   const cute = { id: 'cute', name: ' Mèo nhỏ ', color: '#9ca9dc', cover: 'Bìa.webp', files: ['Xin chào.png', 'Buồn.gif'] }
@@ -78,6 +84,14 @@ test('only one browser tab can save, including when tabs use different hostnames
     assert.ok(secondId)
     assert.equal(await save(1, firstId), 409)
     assert.equal(await save(1, secondId), 200)
+    const response = await fetch(url + '/api/backup.zip')
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'application/zip')
+    const zip = await JSZip.loadAsync(await response.arrayBuffer(), { checkCRC32: true })
+    const manifest = JSON.parse(await zip.file('phone-backup.json')!.async('string'))
+    assert.equal(manifest.revision, 2)
+    assert.deepEqual(Object.keys(manifest.tables).sort(), Object.keys(schema).sort())
+    assert.deepEqual(JSON.parse(await zip.file(manifest.tables.deviceSettings)!.async('string')), { nextId: 1, rows: [] })
   } finally {
     first.abort()
     second.abort()
@@ -267,9 +281,8 @@ test('portable media retains bytes, MIME type, and dates through JSON', async ()
   assert.deepEqual(data[1], date)
 })
 
-test('ZIP captures pending writes and can replace the local data file', async () => {
+test('ZIP captures pending writes and preserves retired tables', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'eephone-export-'))
-  const restored = await mkdtemp(join(tmpdir(), 'eephone-restore-'))
   try {
     const retired = { nextId: 2, rows: [{ id: 1, text: 'Old data' }] }
     await writeFile(join(directory, 'eephone.json'), JSON.stringify({
@@ -280,17 +293,12 @@ test('ZIP captures pending writes and can replace the local data file', async ()
     const saved = store.save({ revision: 4, tables: { deviceSettings: settings } })
     const zipped = store.backup()
     await saved
-    const archive = await JSZip.loadAsync(await zipped)
-    const snapshot = await archive.file('eephone.json')?.async('string')
-    assert.ok(snapshot)
-    assert.deepEqual(JSON.parse(snapshot).tables.doubanPosts, retired)
-    await writeFile(join(restored, 'eephone.json'), snapshot)
-    const reopened = await openLocalStore(restored).snapshot()
-    assert.equal(reopened.revision, 5)
-    assert.deepEqual(reopened.tables.deviceSettings, settings)
+    const archive = await zipped
+    assert.equal(JSON.parse(await archive.file('phone-backup.json')!.async('string')).revision, 5)
+    assert.deepEqual(JSON.parse(await archive.file('data/legacy/doubanPosts.json')!.async('string')), retired)
+    assert.deepEqual(JSON.parse(await archive.file('data/settings/deviceSettings.json')!.async('string')), settings)
   } finally {
     await rm(directory, { recursive: true, force: true })
-    await rm(restored, { recursive: true, force: true })
   }
 })
 
@@ -312,14 +320,14 @@ test('selective ZIP includes precisely the requested tables, even when one is em
       bankTransfers: { nextId: 1, rows: [{ id: 'transfer-1', cents: 2500 }] },
       apiConfig: { nextId: 1, rows: [{ id: 'main', model: 'local-model' }] },
     } })
-    const archive = await JSZip.loadAsync(await store.backup(['bankTransfers', 'personaPresets']))
-    const source = await archive.file('eephone.json')?.async('string')
+    const archive = await store.backup(['bankTransfers', 'personaPresets'])
+    const source = await archive.file('phone-backup.json')?.async('string')
     assert.ok(source)
     const snapshot = JSON.parse(source)
     assert.equal(snapshot.partial, true)
     assert.deepEqual(Object.keys(snapshot.tables), ['bankTransfers', 'personaPresets'])
-    assert.deepEqual(snapshot.tables.bankTransfers.rows, [{ id: 'transfer-1', cents: 2500 }])
-    assert.deepEqual(snapshot.tables.personaPresets, { nextId: 1, rows: [] })
+    assert.deepEqual(JSON.parse(await archive.file(snapshot.tables.bankTransfers)!.async('string')).rows, [{ id: 'transfer-1', cents: 2500 }])
+    assert.deepEqual(JSON.parse(await archive.file(snapshot.tables.personaPresets)!.async('string')), { nextId: 1, rows: [] })
     assert.ok((await store.snapshot()).tables.apiConfig)
   } finally {
     await rm(directory, { recursive: true, force: true })

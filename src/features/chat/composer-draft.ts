@@ -1,5 +1,19 @@
+const draftNamespace = 'eephone:composer:'
+
 function draftKey(chatId: string, conversationId = 'original') {
-  return 'eephone:composer:' + JSON.stringify([chatId, conversationId])
+  return draftNamespace + JSON.stringify([chatId, conversationId])
+}
+
+export function deleteComposerDrafts(chatId: string) {
+  const prefix = draftNamespace + JSON.stringify([chatId]).slice(0, -1) + ','
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index--) {
+      const key = sessionStorage.key(index)
+      if (key?.startsWith(prefix)) sessionStorage.removeItem(key)
+    }
+  } catch {
+    // The browser can disable session storage.
+  }
 }
 
 export function loadComposerDraft(chatId: string, conversationId?: string) {

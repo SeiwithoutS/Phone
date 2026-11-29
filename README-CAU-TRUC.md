@@ -31,6 +31,7 @@ Giao diện dùng React, TypeScript, React Router và Tailwind CSS. Vite phục 
 | `server/index.ts` | Tạo HTTP server, phục vụ tài nguyên từ `dist/` và chuyển yêu cầu API sang bộ xử lý lưu trữ. |
 | `server/local-address.ts` | Đọc `PORT` và `EEPHONE_HOST`, kiểm tra giá trị và cung cấp địa chỉ loopback dùng chung. |
 | `server/storage.ts` | Đọc, kiểm tra và ghi snapshot JSON, khóa khi ghi, kiểm tra phiên bản, giữ kết nối với tab đang dùng, xuất ZIP và ghi nhật ký thao tác ra terminal. |
+| `server/backup.ts`, `shared/backup.ts` | Đóng gói bản sao ZIP theo thư mục, tách tệp media và lập danh mục để khôi phục. |
 | `shared/storage.ts` | Khai báo bảng, khóa, hàng dữ liệu và định dạng snapshot dùng chung cho trình duyệt và server. |
 | `tests/client-data.test.mjs` | Kiểm thử logic chạy trong trình duyệt như nhập sao lưu, chia trang và nhắc lịch. |
 | `tests/storage.test.ts` | Kiểm thử ghi đồng thời, tuần tự hóa media, sao lưu ZIP đầy đủ và theo nhóm, tương thích World Info cũ. |
@@ -78,7 +79,7 @@ Tên file trong bảng tính từ thư mục tương ứng ở cột đầu.
 | `shopping/` | `MarketScreen.tsx` hiển thị danh mục, giỏ, thanh toán và lịch sử đơn. `MarketProductEditor.tsx` là form thêm sản phẩm. `MarketOrderDetails.tsx` hiển thị tiến độ giao hàng và trình tạo thiệp. `market.ts` tính giá, lưu đơn, ghi giao dịch Bank và ghi thiệp vào chat. `market-gifts.ts` kiểm tra đơn tới hạn và đồng bộ thiệp với hội thoại đang mở. |
 | `shopping/` | `ShoppingScreens.tsx` chứa giao diện cửa hàng, chi tiết và giỏ của luồng mua sắm trước đây. `ProductDialogs.tsx` chứa hộp thoại sản phẩm và danh mục. `GiftDialogs.tsx` chứa hộp thoại tặng quà. |
 | `appearance/`, `avatars/` | `WallpaperScreen.tsx` lắp cài đặt hình nền, tên/ảnh app và âm báo. `launcher-labels.ts` chứa tên mặc định của các app trên Home và Cphone. `FontSettingsScreen.tsx` chỉnh font. `AvatarLibraries.tsx` lắp thư viện avatar. `AvatarFrameModal.tsx` quản lý khung avatar. |
-| `backup/` | `BackupScreen.tsx` hiển thị xuất ZIP toàn bộ hoặc theo nhóm và nhập sao lưu. `DataClearWizardModal.tsx` lắp hộp thoại dọn dữ liệu. |
+| `backup/` | `BackupScreen.tsx` xuất ZIP toàn bộ hoặc theo nhóm. `read-zip.ts` đọc ZIP mới hoặc cũ và dựng lại dữ liệu trước khi khôi phục. `DataClearWizardModal.tsx` lắp hộp thoại dọn dữ liệu. |
 | `stickers/` | `StickerLibraryScreen.tsx` quản lý sticker và thư mục sticker. `library.ts` đọc file, nhập URL và gán thư mục cho chat. `StickerPacks.tsx` và `pack-catalog.ts` tải danh mục GitHub và phục vụ cài bộ cục bộ. |
 | `album/`, `browser/` | `AlbumScreens.tsx` hiển thị album và ảnh. `BrowserScreen.tsx` mở nội dung liên kết. |
 | `reading/` | `BookScreen.tsx` quản lý tủ sách. `BookReader.tsx` đọc và tô sáng. `BookReadingDialog.tsx` mở Read together trong QQ. `books.ts` nhập TXT/EPUB và quản lý nội dung sách. |

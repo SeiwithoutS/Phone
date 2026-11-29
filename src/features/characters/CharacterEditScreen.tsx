@@ -8,6 +8,7 @@ import { fileDataUrl, imageSource } from '../../runtime/files'
 import { blankCharacter, readCharacterCard } from './card'
 import type { CharacterDraft } from './card'
 import { getCharacterDraft, getCharacters, saveCharacter } from './characters'
+import { confirmContactDeletion } from './delete-contact'
 import { normalizeGallery } from './gallery'
 import type { AvatarGallery } from './gallery'
 
@@ -70,6 +71,15 @@ function Editor({ path }: { path: string }) {
     } finally { setBusy(false) }
   }
 
+  async function remove() {
+    if (!character || busy) return
+    setBusy(true)
+    setError('')
+    try { await confirmContactDeletion(character, true) }
+    catch (error) { setError(error instanceof Error ? error.message : 'Could not delete this character.') }
+    finally { setBusy(false) }
+  }
+
   return <>
     <PhoneFeatureHeader title={draft ? (draft.id ? 'Edit character' : 'New character') : 'Edit'} backDisabled={busy}
       actions={draft && <HeaderSaveButton form="character-edit-form" label="Save character" disabled={busy} />}
@@ -123,6 +133,7 @@ function Editor({ path }: { path: string }) {
         <button type="button" className="phone-app-button" onClick={() => showScreen('chat-list-screen')}>Open QQ</button>
         <button type="button" className="phone-app-button" onClick={() =>
           showScreen('social-screen', { socialActorId: 'character:' + draft.id })}>Social profile</button>
+        <button type="button" className="phone-app-button danger" disabled={busy} onClick={() => void remove()}>Delete character</button>
       </div>}
       {error && <p role="status" className={error.startsWith('Saved') ? 'phone-app-muted' : 'phone-app-error'}>{error}</p>}
     </form> : <div className="phone-app-scroll phone-app-stack">

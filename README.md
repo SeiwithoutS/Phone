@@ -31,7 +31,7 @@ Bộ khởi động cài gói còn thiếu, build giao diện rồi chạy serve
 ## Cập nhật và lưu dữ liệu
 
 1. Lưu các mục đang chỉnh sửa, xuất ZIP đầy đủ trong **Backup**, rồi nhấn **Ctrl+C** trong cửa sổ đang chạy server.
-2. Nếu dùng Git, chạy `git pull --ff-only` trong thư mục dự án. Nếu dùng ZIP, giải nén bản mới vào thư mục riêng rồi chép thư mục `data/` sang hoặc khôi phục từ ZIP trong app.
+2. Nếu dùng Git, chạy `git pull --ff-only` trong thư mục dự án. Nếu cài từ ZIP mã nguồn, giải nén bản mới vào thư mục riêng rồi chép thư mục `data/` sang hoặc nhập ZIP sao lưu bằng **Backup**.
 3. Chạy lại `bash start.sh` hoặc `.\start.bat`. Mở một hội thoại cũ để kiểm tra dữ liệu.
 
 File dữ liệu mặc định là `data/eephone.json`. Git bỏ qua thư mục `data/`. Nếu dùng biến `EEPHONE_DATA_DIR`, tiếp tục trỏ đến đúng thư mục dữ liệu. Bản sao đầy đủ có thể chứa khóa API và thông tin riêng trong chat. [Hướng dẫn sao lưu](HUONG-DAN-SAO-LUU.md)

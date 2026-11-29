@@ -3,13 +3,14 @@ import type { BigIntStats } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { pipeline } from 'node:stream/promises'
 import { inspect, stripVTControlCharacters } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { schema } from '../shared/storage.js'
 import type { Snapshot, TableName, Tables } from '../shared/storage.js'
 import { localAddress, loopbackAddress } from './local-address.js'
-import JSZip from 'jszip'
 import lockfile from 'proper-lockfile'
+import { createBackupZip } from './backup.js'
 
 const maxBytes = 256 * 1024 * 1024
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -216,11 +217,10 @@ export function openLocalStore(directory: string) {
     async backup(selected?: TableName[]) {
       await queue
       const { data, retired } = await load()
-      const archive = new JSZip()
-      const tables = selected ? Object.fromEntries(selected.map(name =>
-        [name, data.tables[name] ?? { nextId: 1, rows: [] }])) : { ...retired, ...data.tables }
-      archive.file('eephone.json', JSON.stringify({ ...data, ...(selected ? { partial: true } : {}), tables }))
-      return archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+      const names = selected ?? Object.keys(schema) as TableName[]
+      const active = Object.fromEntries(names.map(name => [name, data.tables[name] ?? { nextId: 1, rows: [] }]))
+      const tables = selected ? active : { ...retired, ...active }
+      return createBackupZip(data.revision, tables, selected !== undefined, data.tables)
     },
     save(body: unknown) {
       const result = queue.then(() => commit(body))
@@ -294,16 +294,19 @@ export function createStorageHandler(directory: string, host = localAddress().ho
           const selected = query?.split(',')
           if (selected?.some(name => !Object.hasOwn(schema, name)) || query === '') throw new HttpError(400, 'Invalid backup selection.')
           const archive = await store.backup(selected as TableName[] | undefined)
-          console.info('[EPhone] backup.export ok · ' + (selected ? selected.length + ' tables' : 'full'))
           const day = new Date().toISOString().slice(0, 10)
           response.writeHead(200, {
             'Content-Type': 'application/zip',
             'Content-Disposition': `attachment; filename="EPhone-User-Data-${day}.zip"`,
-            'Content-Length': String(archive.length),
             'Cache-Control': 'no-store',
             'X-Content-Type-Options': 'nosniff',
           })
-          response.end(archive)
+          try {
+            await pipeline(archive.generateNodeStream({ streamFiles: true, compression: 'DEFLATE' }), response)
+            console.info('[EPhone] backup.export ok · ' + (selected ? selected.length + ' tables' : 'full'))
+          } catch (error) {
+            console.warn('[EPhone] backup.export interrupted:', error)
+          }
           return
         }
         const data = await store.snapshot()

@@ -1,12 +1,12 @@
 import { handleUserPat } from './attachments.js'
 import { formatChatActionNotice } from '../../features/chat/action-notices'
 import { characterAvatar } from '../../features/characters/gallery'
+import { confirmContactDeletion } from '../../features/characters/delete-contact'
 import { escapeHtml } from '../../runtime/files'
 import { openChat } from './conversation.js'
 import { getDisplayNameInGroup, openContactPickerForGroupCreate } from './groups.js'
-import { addLongPressListener, showCustomConfirm } from '../dialogs/dialogs.js'
+import { addLongPressListener, showCustomAlert } from '../dialogs/dialogs.js'
 import { hideLoader, showLoader } from '../dialogs/dialogs.js'
-import { endListenTogetherSession } from '../music/player.js'
 import { runtime } from '../runtime/state.js'
 import { applyScopedCss } from '../appearance/theme.js'
 import { exitSelectionMode } from './messages.js'
@@ -277,16 +277,8 @@ export function createChatListItem(chat) {
                     renderChatList();
                     break;
                 case 'delete':
-                    const deleteConfirmed = await showCustomConfirm("Delete Chat", `Permanently delete the chat with “${chat.name}”?`, { confirmButtonClass: 'btn-danger' });
-                    if (deleteConfirmed) {
-                        if (runtime.musicState.isActive && runtime.musicState.activeChatId === chat.id) {
-                            await endListenTogetherSession(false);
-                        }
-                        delete runtime.state.chats[chat.id];
-                        if (runtime.state.activeChatId === chat.id) runtime.state.activeChatId = null;
-                        await runtime.db.chats.delete(chat.id);
-                        renderChatList();
-                    }
+                    try { await confirmContactDeletion(chat); }
+                    catch (error) { await showCustomAlert('Could not delete contact', error.message); }
                     break;
                 default:
                     break;
@@ -310,6 +302,7 @@ export function showChatListActions(chat) {
         
                 
                 pinBtn.textContent = chat.isPinned ? "Unpin" : "Pin chat";
+                deleteBtn.textContent = chat.isGroup ? 'Delete group chat' : 'Delete character';
         
                 
                 const newPinBtn = pinBtn.cloneNode(true);
