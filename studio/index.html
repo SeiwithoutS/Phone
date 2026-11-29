@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sticker Studio</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script type="module" src="/studio.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Sticker Studio</h1>
+    <button id="new-pack" type="button" class="primary">+ Bộ sticker mới</button>
+  </header>
+  <main class="workspace">
+    <aside>
+      <h2>Các bộ sticker</h2>
+      <div id="pack-list" class="pack-list"></div>
+    </aside>
+    <section class="content" aria-label="Trình soạn sticker">
+      <div class="save-bar">
+        <p id="status" role="status" aria-live="polite">Đang mở danh mục…</p>
+        <button id="retry" type="button" hidden>Lưu lại</button>
+      </div>
+      <div id="empty" class="empty" hidden>Chọn một bộ sticker hoặc tạo bộ mới.</div>
+      <div id="editor" hidden>
+        <div class="pack-details">
+          <div id="folder-preview" class="folder-art"><img id="cover-preview" alt="Ảnh bìa" hidden></div>
+          <div class="pack-fields">
+            <label>Tên bộ<input id="pack-name" maxlength="60" required></label>
+            <p id="pack-path" class="muted"></p>
+            <div class="actions">
+              <label class="color-label">Màu thư mục<input id="pack-color" type="color"></label>
+              <label class="button">Chọn bìa<input id="cover-file" class="file-input" type="file" accept="image/*"></label>
+              <button id="remove-cover" type="button" hidden>Bỏ bìa</button>
+            </div>
+          </div>
+        </div>
+        <section class="stickers" aria-label="Ảnh sticker">
+          <div id="drop-zone" class="drop-zone">
+            <div><h2 id="stickers-heading">Sticker</h2><p class="muted">Kéo ảnh vào đây hoặc chọn nhiều ảnh cùng lúc.</p></div>
+            <label class="button primary">+ Chọn ảnh<input id="sticker-files" class="file-input" type="file" accept="image/*" multiple></label>
+          </div>
+          <div id="sticker-grid" class="sticker-grid"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <dialog id="create-pack">
+    <form id="create-form">
+      <h2>Bộ sticker mới</h2>
+      <label>Tên bộ<input id="new-name" maxlength="60" required autofocus></label>
+      <label>Mã thư mục<input id="new-id" maxlength="60" pattern="[a-z0-9][a-z0-9\-]{0,59}" required></label>
+      <p id="create-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="cancel-create" type="button">Hủy</button>
+        <button class="primary" type="submit">Tạo bộ</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
