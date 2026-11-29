@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 
 const maxImageBytes = 2 * 1024 * 1024
@@ -85,6 +85,7 @@ function imageBytes(asset) {
 export function openStudio(root) {
   const catalogPath = join(root, 'catalog.json')
   const draftPath = join(root, 'studio', '.drafts.json')
+  const lockPath = join(root, 'studio', '.save-lock.tmp')
   let queue = Promise.resolve()
 
   async function read() {
@@ -186,6 +187,7 @@ export function openStudio(root) {
       await atomicJSON(catalogPath, catalog, maxCatalogBytes)
     } catch (error) {
       await Promise.allSettled(created.map(path => rm(path, { force: true })))
+      if (!directoryInfo) await rmdir(directory).catch(() => {})
       throw error
     }
 
@@ -206,7 +208,16 @@ export function openStudio(root) {
       return [...catalog.packs, ...drafts].map(present)
     },
     save(id, body) {
-      const result = queue.then(() => put(id, body))
+      const result = queue.then(async () => {
+        try {
+          await mkdir(lockPath)
+        } catch (error) {
+          if (error.code !== 'EEXIST') throw error
+          throw new StudioError(503, 'Studio khác đang lưu. Thử lưu lại. Nếu vừa tắt đột ngột, dừng tất cả Studio rồi xóa thư mục trống studio/.save-lock.tmp.')
+        }
+        try { return await put(id, body) }
+        finally { await rmdir(lockPath) }
+      })
       queue = result.catch(() => {})
       return result
     },

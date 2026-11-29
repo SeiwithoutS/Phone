@@ -44,3 +44,24 @@ test('drafts promote to installable packs and update only their own catalog asse
     await rm(root, { recursive: true, force: true })
   }
 })
+test('independent Studio instances cannot overwrite a concurrent catalog edit', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sticker-writers-'))
+  try {
+    await mkdir(join(root, 'studio'))
+    await writeFile(join(root, 'catalog.json'), '{"packs":[]}')
+    const stores = [openStudio(root), openStudio(root)]
+    const ids = ['first', 'second']
+    const input = { name: 'Example', color: '#9999ff', version: null,
+      stickers: [{ ...image('one.png'), name: 'One' }] }
+    const writes = await Promise.allSettled(stores.map((store, i) => store.save(ids[i], input)))
+    for (const [i, write] of writes.entries()) {
+      if (write.status === 'rejected') {
+        assert.equal(write.reason.status, 503)
+        await stores[i].save(ids[i], input)
+      }
+    }
+    assert.deepEqual((await stores[0].list()).map(pack => pack.id).sort(), ids)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
