@@ -90,6 +90,7 @@ export async function requestContextCompletion(chat: DirectChat | GroupChat | un
   const config = contextConfig()
   const requestOptions = { ...options, outputTokens: config.response }
   const plan = await planContextCompletion(chat, input, config)
+  options.signal?.throwIfAborted()
   if (plan.error) throw new Error(plan.error)
   if (scope) recordContext(scope, plan, input.task ?? 'Chat completion')
   const started = performance.now()
@@ -101,10 +102,12 @@ export async function requestContextCompletion(chat: DirectChat | GroupChat | un
   const count = options.swipes ? generationSettings().swipes - 1 : 0
   if (!primary.ok || !count) return primary
   const result = await primary.json()
+  options.signal?.throwIfAborted()
   const alternatives = await Promise.allSettled(Array.from({ length: count }, async () => {
     const response = await sendCompletion(plan.messages, { ...requestOptions, onText: undefined, signal: options.signal ?? AbortSignal.timeout(60000) })
     return response.ok ? completionText(await response.json()) : undefined
   }))
+  options.signal?.throwIfAborted()
   return Response.json({ ...result, eephoneAlternatives: alternatives.flatMap(alternative =>
     alternative.status === 'fulfilled' && alternative.value ? [alternative.value] : []) })
 }

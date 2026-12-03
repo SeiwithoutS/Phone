@@ -6,6 +6,7 @@ import { resolveScreen, showScreen } from '../../app/routes'
 import { greetingOptions } from '../characters/characters'
 import { canChangeOpening, changeSession, getActiveChat, getDirectChat, getSessions } from './sessions'
 import { regenerateReply } from './replies'
+import { showReplyError } from './reply-generation'
 import { enterSelectionMode } from '../../legacy/chat/messages.js'
 
 type View = 'menu' | 'history' | 'new' | 'change-opening'
@@ -103,8 +104,12 @@ function SessionControls({ id, onOpen }: { id: string; onOpen: () => void }) {
         <div className="qq-dialog-content phone-app-stack">
           {error && <p className="phone-app-error" role="alert">{error}</p>}
           {view === 'menu' && <div className="qq-menu-options">
-            <button className="phone-app-button" type="button" disabled={busy} onClick={() => void apply(() => regenerateReply(chat))}>
-              {busy ? 'Generating…' : 'Regenerate reply'}
+            <button className="phone-app-button" type="button" disabled={busy} onClick={() => {
+              open()
+              void regenerateReply(chat).catch(failure => showReplyError(id, failure instanceof Error
+                ? failure.message : 'The reply could not be regenerated.'))
+            }}>
+              Regenerate reply
             </button>
             <button className="phone-app-button" type="button" disabled={busy} onClick={() => open('new')}>New chat</button>
             <button className="phone-app-button" type="button" disabled={busy} onClick={() => open('history')}>Manage chat files</button>

@@ -10,6 +10,7 @@ export const iconPaths = {
   reset: 'M3 11a9 9 0 1 1 2.5 7M3 5v6h6',
   volume: 'M3 9h4l5-4v14l-5-4H3zm12 0a4.5 4.5 0 0 1 0 6m3-9a8 8 0 0 1 0 12',
   play: 'M7 4v16l13-8Z',
+  stop: 'M6 6h12v12H6Z',
   check: 'm5 12 5 5L20 7',
   menu: 'M4 6h16M4 12h16M4 18h16',
   smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 10h.01m8 0h.01M8.5 14a4 4 0 0 0 7 0',

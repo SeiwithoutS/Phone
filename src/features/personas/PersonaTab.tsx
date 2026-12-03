@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Icon, IconButton } from '../../components/icons'
 import type { LocalDatabase } from '../../storage/database'
-import type { StoredRow } from '../../../shared/storage'
-import { fileDataUrl, imageSource } from '../../runtime/files'
+import { downloadJson, fileDataUrl, imageSource } from '../../runtime/files'
+import { FilePicker } from '../../components/phone'
+import { showCustomConfirm } from '../../legacy/dialogs/dialogs.js'
 import { runtime } from '../../legacy/runtime/state.js'
 import { LocationFields, readLocationFields } from '../chat/LocationFields'
 import { resolveTimeZone } from '../chat/location'
-import type { LocationSettings } from '../chat/location'
+import { exportPersonas, mergePersonaImport, readPersonaImport } from './transfer'
+import type { Persona } from './transfer'
 
-type Persona = StoredRow & LocationSettings & { id: string; name?: string; avatar: string; persona: string }
 const empty = () => ({ id: crypto.randomUUID(), name: '', avatar: '', persona: '' })
 const defaultKey = 'default-persona'
 const eventName = 'eephone:personas'
@@ -20,7 +21,6 @@ export function PersonaTab({ database }: { database?: LocalDatabase }) {
   const [selected, setSelected] = useState('')
   const [draft, setDraft] = useState<Persona>()
   const [chatId, setChatId] = useState('')
-  const [pendingDelete, setPendingDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const current = personas.find(entry => entry.id === selected)
@@ -70,6 +70,65 @@ export function PersonaTab({ database }: { database?: LocalDatabase }) {
     })
   }
 
+  async function remove(entry: Persona) {
+    if (!database) return
+    await act(async () => {
+      const confirmed = await showCustomConfirm('Delete persona', `Permanently delete “${label(entry)}”?`, {
+        confirmButtonClass: 'btn-danger', confirmText: 'Delete persona',
+      })
+      if (!confirmed) return
+      await database.transaction('rw', 'personaPresets', 'deviceSettings', async tx => {
+        await tx.personaPresets.delete(entry.id)
+        const preferred = await tx.deviceSettings.get(defaultKey)
+        if (preferred?.value === entry.id) await tx.deviceSettings.delete(defaultKey)
+      })
+      runtime.state.personaPresets = runtime.state.personaPresets.filter(row => row.id !== entry.id)
+      setPersonas(rows => rows.filter(row => row.id !== entry.id))
+      setNotice('Persona deleted.')
+    })
+  }
+
+  function importPersonas(files: File[]) {
+    if (!database || !files.length) return
+    void act(async () => {
+      const json = files.filter(file => /\.json$/i.test(file.name))
+      if (json.length !== 1) throw new Error('Select one persona backup JSON, with optional avatar images.')
+      let data: unknown
+      try { data = JSON.parse((await json[0].text()).replace(/^\uFEFF/, '')) }
+      catch { throw new Error('Could not read the persona backup JSON.') }
+      const backup = readPersonaImport(data)
+      if (!backup.entries.length) throw new Error('This backup has no personas.')
+      const images = new Map(files.filter(file => file.type.startsWith('image/')).map(file => [file.name, file]))
+      for (const { row, avatarFile } of backup.entries) {
+        const image = avatarFile ? images.get(avatarFile) : undefined
+        if (image) {
+          row.avatar = imageSource(await fileDataUrl(image))
+          if (!row.avatar) throw new Error('An avatar uses an unsupported image format.')
+        }
+      }
+      const { added, updated } = await database.transaction('rw', 'personaPresets', 'deviceSettings', async tx => {
+        const current = await tx.personaPresets.toArray() as Persona[]
+        const result = mergePersonaImport(current, backup)
+        if (result.added.length) await tx.personaPresets.bulkAdd(result.added)
+        if (result.updated.length) await tx.personaPresets.bulkPut(result.updated)
+        const currentDefault = (await tx.deviceSettings.get(defaultKey))?.value
+        if (result.preferred && !current.some(row => row.id === currentDefault)) {
+          await tx.deviceSettings.put({ id: defaultKey, value: result.preferred })
+        }
+        return result
+      })
+      const rows = await database.personaPresets.toArray() as Persona[]
+      runtime.state.personaPresets = rows
+      setPersonas(rows)
+      if (added[0]) setSelected(added[0].id)
+      setNotice([
+        added.length ? `Imported ${added.length} persona${added.length === 1 ? '' : 's'}.` : '',
+        updated.length ? `Added ${updated.length} avatar${updated.length === 1 ? '' : 's'}.` : '',
+        backup.entries.length > added.length + updated.length ? 'Existing personas were skipped.' : '',
+      ].filter(Boolean).join(' '))
+    })
+  }
+
   return <section className="persona-tab phone-app-stack">
     {draft ? <form className="phone-app-card phone-app-stack" onSubmit={save}>
       <h2>{personas.some(entry => entry.id === draft.id) ? 'Edit persona' : 'New persona'}</h2>
@@ -94,11 +153,22 @@ export function PersonaTab({ database }: { database?: LocalDatabase }) {
       </div>
     </form> : <>
       <div className="bank-row"><h2>My personas</h2>
-        <IconButton icon="plus" label="New persona" onClick={() => { setNotice(''); setDraft(empty()) }} />
+        <IconButton icon="plus" label="New persona" disabled={busy} onClick={() => { setNotice(''); setDraft(empty()) }} />
+      </div>
+      <div className="phone-app-actions">
+        <FilePicker id="persona-import-input" accept=".json,image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple onChange={event => {
+          const files = Array.from(event.currentTarget.files ?? [])
+          event.currentTarget.value = ''
+          importPersonas(files)
+        }} />
+        <button type="button" className="phone-app-button" disabled={!database || busy}
+          onClick={() => document.getElementById('persona-import-input')?.click()}>Import personas</button>
+        <button type="button" className="phone-app-button" disabled={!personas.length || busy} onClick={() =>
+          downloadJson(exportPersonas(personas, database?.getPreference(defaultKey)), 'eephone-personas')}>Export personas</button>
       </div>
       {personas.length > 0 ? <div className="persona-picker">
         {personas.map(entry => <button type="button" key={entry.id} aria-pressed={selected === entry.id}
-          onClick={() => { setSelected(entry.id); setPendingDelete(false); setNotice('') }}>
+          onClick={() => { setSelected(entry.id); setNotice('') }}>
           {imageSource(entry.avatar) ? <img src={entry.avatar} alt="" /> : <Icon name="profile" />}
           <span>{label(entry)}</span>
         </button>)}
@@ -106,7 +176,7 @@ export function PersonaTab({ database }: { database?: LocalDatabase }) {
       {current && <article className="phone-app-card phone-app-stack">
         <div className="bank-row"><h2>{label(current)}</h2><div className="phone-app-actions">
           <IconButton icon="edit" label="Edit persona" onClick={() => setDraft({ ...current, name: current.name || label(current) })} />
-          <IconButton icon="trash" label="Delete persona" onClick={() => setPendingDelete(true)} />
+          <IconButton icon="trash" label="Delete persona" onClick={() => void remove(current)} />
         </div></div>
         {current.persona && <p className="persona-description">{current.persona}</p>}
         {(current.location || current.timeZone) && <small>
@@ -135,19 +205,6 @@ export function PersonaTab({ database }: { database?: LocalDatabase }) {
             Object.assign(chat.settings, changes)
             setNotice('Persona applied to ' + chat.name + '.')
           })}>Apply to chat</button>
-        </div>}
-        {pendingDelete && <div className="phone-app-actions">
-          <button className="phone-app-button danger" type="button" disabled={busy} onClick={() => void act(async () => {
-            if (!database) return
-            await database.transaction('rw', database.personaPresets, database.deviceSettings, async tx => {
-              await tx.personaPresets.delete(current.id)
-              if (database.getPreference(defaultKey) === current.id) await tx.deviceSettings.delete(defaultKey)
-            })
-            runtime.state.personaPresets = runtime.state.personaPresets.filter(entry => entry.id !== current.id)
-            setPersonas(entries => entries.filter(entry => entry.id !== current.id))
-            setPendingDelete(false)
-          })}>Confirm delete</button>
-          <button className="phone-app-button" type="button" onClick={() => setPendingDelete(false)}>Cancel</button>
         </div>}
       </article>}
     </>}

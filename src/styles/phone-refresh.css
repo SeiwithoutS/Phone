@@ -104,8 +104,11 @@
 #chat-list .last-msg, .chat-list-time { color: var(--ui-muted); }
 .chat-list-time { font-size: .72rem; white-space: nowrap; }
 #chat-list .unread-count-wrapper { display: grid; justify-items: end; gap: 4px; }
-#chat-tool-notice { font-size: .75rem; color: var(--ui-muted); margin: 4px 0 0; }
-#chat-tool-notice:empty { display: none; }
+#wait-reply-btn:not([data-generating]) svg:last-child,
+#wait-reply-btn[data-generating] svg:first-child { display: none; }
+#chat-interface-screen #wait-reply-btn[data-generating] { color: var(--danger-color, #b42318); }
+#chat-tool-notice, #chat-reply-notice { font-size: .75rem; color: var(--ui-muted); margin: 4px 0 0; }
+#chat-tool-notice:empty, #chat-reply-notice:empty { display: none; }
 .chat-tabs {
   display: flex; gap: 4px; padding: 4px; margin: 6px 12px; border-radius: 12px;
   background: var(--ui-canvas); color: var(--ui-text);

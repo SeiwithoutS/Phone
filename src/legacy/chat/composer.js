@@ -1,5 +1,6 @@
 import { loadComposerDraft, saveComposerDraft } from '../../features/chat/composer-draft'
 import { replyTimestamp } from '../../features/chat/reply-turns'
+import { stopReplyGeneration } from '../../features/chat/reply-generation'
 import { sessionChanging } from '../../features/chat/sessions'
 import { playSilentAudio } from '../calls/audio.js'
 import { triggerAiResponse } from './ai.js'
@@ -31,36 +32,45 @@ export function bindChatComposer() {
     const message = { role: 'user', content, timestamp: replyTimestamp(chat.history) }
     if (quote) message.quote = quote
 
-    pending.add(chatId)
-    saveComposerDraft(chatId, conversationId, draft)
-    const rendered = appendMessage(message, chat)
-    chat.history.push(message)
-    try {
-      await runtime.db.chats.put(chat)
-    } catch {
-      // Leave the draft in the composer when storage rejects the send.
-      const index = chat.history.indexOf(message)
-      if (index !== -1) chat.history.splice(index, 1)
-      await rendered
-      if (isCurrent()) await renderChatInterface(chatId, true)
-      return
-    } finally {
-      pending.delete(chatId)
+    async function saveMessage() {
+      pending.add(chatId)
+      saveComposerDraft(chatId, conversationId, draft)
+      const rendered = appendMessage(message, chat)
+      chat.history.push(message)
+      try {
+        await runtime.db.chats.put(chat)
+      } catch {
+        // Leave the draft in the composer when storage rejects the send.
+        const index = chat.history.indexOf(message)
+        if (index !== -1) chat.history.splice(index, 1)
+        await rendered
+        if (isCurrent()) await renderChatInterface(chatId, true)
+        return false
+      } finally {
+        pending.delete(chatId)
+      }
+      const clearInput = isCurrent() && input.value === draft
+      if (clearInput || loadComposerDraft(chatId, conversationId) === draft) {
+        saveComposerDraft(chatId, conversationId, '')
+      }
+      if (clearInput) {
+        input.value = ''
+        input.style.height = 'auto'
+        input.focus()
+        if (runtime.currentReplyContext === quote) cancelReplyMode()
+      }
+      void renderChatList()
+      return true
     }
-    const clearInput = isCurrent() && input.value === draft
-    if (clearInput || loadComposerDraft(chatId, conversationId) === draft) {
-      saveComposerDraft(chatId, conversationId, '')
-    }
-    if (clearInput) {
-      input.value = ''
-      input.style.height = 'auto'
-      input.focus()
-      if (runtime.currentReplyContext === quote) cancelReplyMode()
-    }
-    void renderChatList()
+    const { proxyUrl, model } = runtime.state.apiConfig
+    if (proxyUrl && model) await triggerAiResponse(chatId, saveMessage)
+    else await saveMessage()
   })
 
-  document.getElementById('wait-reply-btn').addEventListener('click', triggerAiResponse)
+  document.getElementById('wait-reply-btn').addEventListener('click', () => {
+    const chatId = runtime.state.activeChatId
+    if (!stopReplyGeneration(chatId)) void triggerAiResponse(chatId)
+  })
   document.getElementById('pat-btn').addEventListener('click', () => {
     const chat = runtime.state.chats[runtime.state.activeChatId]
     if (chat && !chat.isGroup) void handleUserPat(chat.id, chat.originalName)

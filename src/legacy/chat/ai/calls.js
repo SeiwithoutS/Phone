@@ -7,7 +7,7 @@ import { addLongPressListener } from '../../dialogs/dialogs.js'
 import { showScreen } from '../../../app/routes'
 import { runtime } from '../../runtime/state.js'
 
-export async function respondToVideoCallRequest(chat, chatId) {
+export async function respondToVideoCallRequest(chat, chatId, signal) {
     console.log(`Requesting a call decision from "${chat.name}".`);
 
     let callDecisionPrompt;
@@ -47,11 +47,12 @@ Decide now.
         const response = await requestContextCompletion(chat, {
             instructions: callDecisionPrompt, task: 'QQ call decision',
             request: [{ role: 'user', content: 'Decide whether to accept this call.' }]
-        }, { temperature: 0.7 });
+        }, { temperature: 0.7, signal });
 
         if (!response.ok) throw new Error(`API request failed: ${(await response.json()).error.message}`);
 
         const data = await response.json();
+        signal?.throwIfAborted();
         const aiResponseContent = getGeminiResponseText(data);
         const responseArray = parseAiResponse(aiResponseContent);
 
@@ -93,6 +94,10 @@ Decide now.
         }
 
     } catch (error) {
+        if (signal?.aborted) {
+            runtime.videoCallState.isAwaitingResponse = false;
+            return;
+        }
         console.error("The call decision request failed:", error);
         const fallbackResponse = chat.isGroup ?
             chat.members.map(m => ({ type: "group_call_response", name: m.originalName, decision: "decline" })) :
