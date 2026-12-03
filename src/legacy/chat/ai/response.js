@@ -18,7 +18,20 @@ import { createMarketOrderMessage, createTransferMessage } from './commerce.js'
 import { createNovelAiMessage } from './images.js'
 import { commentOnPost, likePost, publishAiPost, repostFromChat } from './social.js'
 
-export async function applyChatAiResponse(chat, chatId, data, replyToUserTimestamp) {
+function waitForBubble(ms, signal) {
+    if (signal.aborted) return;
+    return new Promise(resolve => {
+        const finish = () => {
+            clearTimeout(timer);
+            signal.removeEventListener('abort', finish);
+            resolve();
+        };
+        const timer = setTimeout(finish, ms);
+        signal.addEventListener('abort', finish);
+    });
+}
+
+export async function applyChatAiResponse(chat, chatId, data, replyToUserTimestamp, signal) {
     const aiResponseContent = getGeminiResponseText(data);
 
     runtime.lastRawAiResponse = aiResponseContent;
@@ -103,12 +116,13 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
         }
     }
 
-    const isViewingThisChat = document.getElementById('chat-interface-screen').classList.contains('active') && runtime.state.activeChatId === chatId;
+    const isViewingThisChat = () => document.getElementById('chat-interface-screen').classList.contains('active') && runtime.state.activeChatId === chatId;
     let callHasBeenHandled = false;
     let messageTimestamp = replyTimestamp(chat.history);
     let notificationShown = false;
 
     for (const msgData of consolidatedMessages) {
+        if (signal.aborted) break;
         const actor = chat.isGroup ? runtime.state.chats[chat.members?.find(member => member.originalName === msgData.name)?.id] : chat;
         if (['qzone_post', 'repost'].includes(msgData.type) && actor?.settings.allowSocialPosts === false) continue;
         if (msgData.type === 'update_status' && actor?.settings.showCharacterStatus === false) continue;
@@ -213,7 +227,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                 if (notices) {
                     messageTimestamp += notices.length;
                     notices.forEach(record);
-                    if (isViewingThisChat) appendMessage(notices[0], chat);
+                    if (isViewingThisChat()) appendMessage(notices[0], chat);
                 }
                 continue;
             }
@@ -248,7 +262,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                         };
                         record(hiddenMemoryMessage);
 
-                        if (isViewingThisChat) {
+                        if (isViewingThisChat()) {
                             appendMessage(systemMessage, chat);
                             document.getElementById('chat-header-title').textContent = newName;
                         }
@@ -274,7 +288,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
 
                     await syncCharacterAvatarInGroups(chat);
 
-                    if (isViewingThisChat) {
+                    if (isViewingThisChat()) {
                         appendMessage(systemNotice, chat);
                         renderChatInterface(chatId);
                     }
@@ -295,7 +309,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                     };
                     record(systemNotice);
 
-                    if (isViewingThisChat) {
+                    if (isViewingThisChat()) {
                         appendMessage(systemNotice, chat);
                         renderChatInterface(chatId);
                     }
@@ -316,13 +330,13 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
             }
 
             case 'qzone_post':
-                await publishAiPost(chat, chatId, actor, msgData, isViewingThisChat);
+                await publishAiPost(chat, chatId, actor, msgData, isViewingThisChat());
                 continue;
             case 'qzone_comment':
                 await commentOnPost(chat, msgData);
                 continue;
             case 'qzone_like':
-                await likePost(chat, msgData, isViewingThisChat);
+                await likePost(chat, msgData, isViewingThisChat());
                 continue;
             case 'repost':
                 await repostFromChat(chat, chatId, msgData);
@@ -365,7 +379,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                     timestamp: messageTimestamp++
                 };
                 record(patMessage);
-                if (isViewingThisChat) {
+                if (isViewingThisChat()) {
                     const phoneScreen = document.getElementById('phone-screen');
                     phoneScreen.classList.remove('pat-animation');
                     void phoneScreen.offsetWidth;
@@ -388,7 +402,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                     timestamp: messageTimestamp++
                 };
                 record(statusUpdateMessage);
-                if (isViewingThisChat) {
+                if (isViewingThisChat()) {
                     updateChatHeaderStatus(chat);
                     appendMessage(statusUpdateMessage, chat);
                 }
@@ -428,7 +442,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                                 timestamp: messageTimestamp++
                             };
                             record(musicChangeMessage);
-                            if (isViewingThisChat) {
+                            if (isViewingThisChat()) {
                                 appendMessage(musicChangeMessage, chat);
                             }
                         } else {
@@ -476,7 +490,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                     };
                     record(hiddenMessage);
                     await runtime.db.chats.put(chat);
-                    if (isViewingThisChat) {
+                    if (isViewingThisChat()) {
                         renderChatInterface(chatId);
                     }
                     renderChatList();
@@ -539,7 +553,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                     const voter = chat.isGroup ? msgData.name : chat.originalName;
                     if (!voter || (chat.isGroup && !chat.members?.some(member => member.originalName === voter))) continue;
                     pollToVote.votes = recordVote(pollToVote.votes, msgData.choice, voter);
-                    if (isViewingThisChat) {
+                    if (isViewingThisChat()) {
                         renderChatInterface(chatId);
                     }
                 }
@@ -645,7 +659,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                         };
                         record(hiddenMessageForAI);
                     }
-                    if (isViewingThisChat) {
+                    if (isViewingThisChat()) {
                         renderChatInterface(chatId);
                         renderChatList();
                     }
@@ -676,7 +690,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                         timestamp: messageTimestamp++
                     };
                     record(refundMessage);
-                    if (isViewingThisChat) {
+                    if (isViewingThisChat()) {
                         appendMessage(refundMessage, chat);
                         renderChatInterface(chatId);
                     }
@@ -706,7 +720,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                     };
                     record(systemMessage);
 
-                    if (isViewingThisChat) {
+                    if (isViewingThisChat()) {
                         appendMessage(systemMessage, chat);
                         document.getElementById('chat-header-title').textContent = chat.name;
                     }
@@ -732,7 +746,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                         };
                         record(systemMessage);
 
-                        if (isViewingThisChat) {
+                        if (isViewingThisChat()) {
                             appendMessage(systemMessage, chat);
                         }
                     } else {
@@ -746,15 +760,16 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
             case 'share_link':
                 continue; // Legacy responses can contain this retired action.
             case 'send_and_recall': {
-                if (!isViewingThisChat) continue;
+                if (!isViewingThisChat()) continue;
                 const tempMessageData = { ...baseMessage, content: msgData.content };
-                const tempMessageElement = createMessageElement(tempMessageData, chat);
-                appendMessage(tempMessageData, chat, true);
-                await new Promise(resolve => setTimeout(resolve, Math.random() * 1000 + 1500));
-                const bubbleWrapper = document.querySelector(`.message-bubble[data-timestamp="${tempMessageData.timestamp}"]`)?.closest('.message-wrapper');
+                await appendMessage(tempMessageData, chat, true);
+                await waitForBubble(Math.random() * 1000 + 1500, signal);
+                const bubbleWrapper = isViewingThisChat() && document.querySelector(`.message-bubble[data-timestamp="${tempMessageData.timestamp}"]`)?.closest('.message-wrapper');
                 if (bubbleWrapper) {
+                    if (signal.aborted) { bubbleWrapper.remove(); break; }
                     bubbleWrapper.classList.add('recalled-animation');
-                    await new Promise(resolve => setTimeout(resolve, 300));
+                    await waitForBubble(300, signal);
+                    if (signal.aborted) { bubbleWrapper.remove(); break; }
                     const recalledMessage = {
                         role: 'assistant',
                         senderName: msgData.name || chat.name,
@@ -806,7 +821,7 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                 continue;
 
             case 'naiimag':
-                aiMessage = await createNovelAiMessage(chat, msgData, baseMessage);
+                aiMessage = await createNovelAiMessage(chat, msgData, baseMessage, signal);
                 break;
 
             default:
@@ -816,10 +831,10 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
 
         if (aiMessage) {
             record(aiMessage);
-            if (!isViewingThisChat) {
+            if (!isViewingThisChat()) {
                 chat.unreadCount = (chat.unreadCount || 0) + 1;
             }
-            if (!isViewingThisChat && !notificationShown && !aiMessage.bankTransferId) {
+            if (!isViewingThisChat() && !notificationShown && !aiMessage.bankTransferId) {
                 let notificationText;
                 switch (aiMessage.type) {
                     case 'transfer': notificationText = `[Transfer received]`; break;
@@ -835,14 +850,14 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
                 notificationShown = true;
             }
 
-            if (isViewingThisChat) {
-                appendMessage(aiMessage, chat);
-                await new Promise(resolve => setTimeout(resolve, Math.random() * 1800 + 1000));
+            if (isViewingThisChat()) {
+                await appendMessage(aiMessage, chat);
+                await waitForBubble(Math.random() * 1800 + 1000, signal);
             }
         }
     }
 
-    if (callHasBeenHandled && runtime.videoCallState.isGroupCall) {
+    if (!signal.aborted && callHasBeenHandled && runtime.videoCallState.isGroupCall) {
         runtime.videoCallState.isAwaitingResponse = false;
         if (runtime.videoCallState.participants.length > 0) {
             startVideoCall();
@@ -852,13 +867,13 @@ export async function applyChatAiResponse(chat, chatId, data, replyToUserTimesta
             alert("Nobody answered the group call.");
         }
     }
-    const alternatives = turn.some(message => message.role === 'assistant') ? (data.eephoneAlternatives ?? []).flatMap(raw => {
+    const alternatives = !signal.aborted && turn.some(message => message.role === 'assistant') ? (data.eephoneAlternatives ?? []).flatMap(raw => {
         const messages = alternateReplyBubbles(chat, raw, turnFields.replyTurnId, turnFields.replyTurnTime, () => messageTimestamp++);
         return messages.length ? [messages] : [];
     }) : [];
     if (alternatives.length) turn[0].replyVersions = { index: 0, variants: [null, ...alternatives] };
     await runtime.db.chats.put(chat);
-    if (alternatives.length && isViewingThisChat && runtime.state.activeChatId === chatId) {
+    if (alternatives.length && isViewingThisChat()) {
         void renderChatInterface(chatId, true);
     }
 

@@ -7,6 +7,7 @@ import { openAdvancedMessageEditor } from '../../legacy/chat/editor.js'
 import { enterSelectionMode } from '../../legacy/chat/messages.js'
 import { requestContextCompletion } from '../api/completion'
 import { latestUserTurn } from '../context/budget'
+import { runReplyGeneration } from './reply-generation'
 import { isReply, isUserMessage, isVisibleReply, replyAnchor, replyForUser, replyTimestamp, replyTurn, turnVersions, withoutReplyVersions } from './reply-turns'
 import { changeSession, manualMemory, mutateConversation, rerenderConversation, storeConversation } from './sessions'
 import type { ChatMessage, DirectChat, GroupChat } from './model'
@@ -24,7 +25,7 @@ function versionSignature(messages: ChatMessage[]) {
   ))
 }
 
-async function generateAlternatives(chat: Chat, turn: ChatMessage[], turnId: string, versions: Array<ChatMessage[] | null>) {
+async function generateAlternatives(chat: Chat, turn: ChatMessage[], turnId: string, versions: Array<ChatMessage[] | null>, signal: AbortSignal) {
   const anchor = replyAnchor(chat.history, turn)
   const start = chat.history.indexOf(turn[0])
   const anchorIndex = anchor ? chat.history.indexOf(anchor) : -1
@@ -47,9 +48,10 @@ async function generateAlternatives(chat: Chat, turn: ChatMessage[], turnId: str
     activity: [...activitySources, 'Previous versions to avoid repeating:\n' + JSON.stringify(previous)],
     request: request.length ? request : [{ role: 'user', content: opening
       ? 'Write an alternative opening.' : 'Write an alternative chat turn at this point.' }],
-  }, { signal: AbortSignal.timeout(60000), swipes: !chat.settings.isOfflineMode })
+  }, { signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]), swipes: !chat.settings.isOfflineMode })
   if (!response.ok) throw new Error('Could not generate a reply (HTTP ' + response.status + ').')
   const data = await response.json()
+  signal.throwIfAborted()
   let timestamp = replyTimestamp(chat.history.concat(...versions.flatMap(version => version ?? [])))
   const time = turn[0].replyTurnTime ?? turn.find(isReply)?.timestamp ?? Date.now()
   const seen = new Set(versions.map(version => versionSignature(version ?? turn)))
@@ -90,7 +92,11 @@ async function swipeReply(chat: Chat, message: ChatMessage, direction: -1 | 1, a
     if (next < 0) return
     const turnId = turn[0].replyTurnId ?? crypto.randomUUID()
     const time = turn[0].replyTurnTime ?? turn.find(isReply)?.timestamp
-    if (next === variants.length) variants.push(...await generateAlternatives(chat, turn, turnId, variants))
+    if (next === variants.length) {
+      const generated = await runReplyGeneration(chat.id, signal => generateAlternatives(chat, turn, turnId, variants, signal))
+      if (!generated) return
+      variants.push(...generated)
+    }
     const replaced = new Set(turn)
     if (!turn.every(item => chat.history.includes(item))) throw new Error('This reply has changed. Open it and try again.')
     const replyToUserTimestamp = turn[0].replyToUserTimestamp === undefined
@@ -112,7 +118,7 @@ export async function regenerateReply(chat: Chat) {
   const lastUser = chat.history.findLast(isUserMessage)
   const target = !lastUser || chat.isSpectatorGroup ? chat.history.findLast(isVisibleReply) : replyForUser(chat.history, lastUser)
   if (target) return swipeReply(chat, target, 1, true)
-  if (lastUser) await triggerAiResponse()
+  if (lastUser) await triggerAiResponse(chat.id)
   else throw new Error('Send a message before generating a reply.')
 }
 

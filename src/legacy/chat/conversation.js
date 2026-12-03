@@ -4,6 +4,7 @@ import { loadComposerDraft } from '../../features/chat/composer-draft'
 import { bankAmount, bankCurrency } from '../../features/bank/bank'
 import { escapeHtml, imageSource } from '../../runtime/files'
 import { addMessageTools } from '../../features/chat/replies'
+import { syncReplyGeneration } from '../../features/chat/reply-generation'
 import { formatChatActionNotice } from '../../features/chat/action-notices'
 import { characterAvatar } from '../../features/characters/gallery'
 import { sharedCardHtml } from '../../features/chat/shared-cards'
@@ -59,7 +60,7 @@ export async function renderChatInterface(chatId, preserveScroll = false) {
             messagesContainer.style.setProperty('--chat-font-size', `${fontSize / 16}rem`);
             applyScopedCss(chat.settings.customCss || '', '#chat-messages', 'custom-bubble-style');
 
-            document.getElementById('chat-header-title').textContent = chat.name;
+            syncReplyGeneration(chatId);
             document.getElementById('qq-branch-status').hidden = !chat.branchFrom;
             updateChatHeaderStatus(chat);
 
@@ -203,6 +204,7 @@ export async function renderChatInterface(chatId, preserveScroll = false) {
             typingIndicator.style.display = 'none';
             typingIndicator.textContent = "Typing…";
             messagesContainer.appendChild(typingIndicator);
+            syncReplyGeneration(chatId);
 
             setTimeout(() => {
                 if (runtime.state.activeChatId === chatId) {
@@ -717,6 +719,7 @@ export async function createMessageElement(msg, chat, interactive = false) {
         }
 
 export async function appendMessage(msg, chat, isInitialLoad = false) {
+            if (runtime.state.activeChatId !== chat.id) return;
             const messagesContainer = document.getElementById('chat-messages');
             const typingIndicator = document.getElementById('typing-indicator');
 
@@ -729,7 +732,8 @@ if (lastMessage && (msg.timestamp - lastMessage.timestamp > 600000)) {
 }
 
             const messageEl = await createMessageElement(msg, chat, true);
-            if (!messageEl) return;
+            if (!messageEl || runtime.state.activeChatId !== chat.id ||
+                (typingIndicator && typingIndicator.parentElement !== messagesContainer)) return;
     
     
     if (!isInitialLoad && ['assistant', 'ai', 'user'].includes(msg.role)) {

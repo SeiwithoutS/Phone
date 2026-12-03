@@ -1,6 +1,7 @@
 import { requestContextCompletion, streamingReplyText } from '../../features/api/completion'
 import { characterPrompt } from '../../features/characters/characters'
 import { withConversationRequest } from '../../features/chat/sessions'
+import { runReplyGeneration, showReplyError } from '../../features/chat/reply-generation'
 import { getGeminiResponseText } from '../api/client.js'
 import { stopSilentAudio } from '../calls/audio.js'
 import { renderChatInterface, setAvatarActingState } from './conversation.js'
@@ -15,52 +16,27 @@ export { handleSpectatorReroll, triggerGroupAiAction, triggerSpectatorGroupAiAct
 export { handleRegenerateCallResponse } from './ai/calls.js'
 export { handlePropelAction } from './ai/nudge.js'
 
-export function triggerAiResponse() {
-    return withConversationRequest(runtime.state.activeChatId, triggerAiResponseForConversation);
+/** @param {string | null} [chatId] @param {() => Promise<boolean>} [beforeReply] */
+export function triggerAiResponse(chatId = runtime.state.activeChatId, beforeReply) {
+    if (!chatId) return;
+    return withConversationRequest(chatId, () => runReplyGeneration(chatId, async signal => {
+        if (beforeReply && (!await beforeReply() || signal.aborted)) {
+            stopSilentAudio();
+            return;
+        }
+        await triggerAiResponseForConversation(chatId, signal);
+    }));
 }
 
-async function triggerAiResponseForConversation() {
-    if (!runtime.state.activeChatId) return;
-    const chatId = runtime.state.activeChatId;
-    const chat = runtime.state.chats[runtime.state.activeChatId];
+async function triggerAiResponseForConversation(chatId, signal) {
+    const chat = runtime.state.chats[chatId];
+    if (!chat) return;
 
     setAvatarActingState(chatId, true);
-    const chatHeaderTitle = document.getElementById('chat-header-title');
-    const typingIndicator = document.getElementById('typing-indicator');
-
-    const chatListItem = document.querySelector(`.chat-list-item[data-chat-id="${chatId}"]`);
-    const avatarInList = chatListItem ? chatListItem.querySelector('.avatar') : null;
-    if (avatarInList) {
-        avatarInList.classList.add('is-acting');
-    }
-
-    if (chat.isGroup) {
-        if (typingIndicator) {
-            typingIndicator.textContent = "Members are typing…";
-            typingIndicator.style.display = 'block';
-        }
-    } else {
-        if (chatHeaderTitle) {
-            chatHeaderTitle.style.opacity = 0;
-            setTimeout(() => {
-                chatHeaderTitle.textContent = "Typing…";
-                chatHeaderTitle.classList.add('typing-status');
-                chatHeaderTitle.style.opacity = 1;
-            }, 200);
-        }
-    }
     try {
-        const { proxyUrl, apiKey, model } = runtime.state.apiConfig;
+        const { proxyUrl, model } = runtime.state.apiConfig;
         if (!proxyUrl || !model) {
-            alert("Enter a base URL and API key and select a model in API Connections.");
-            if (chat.isGroup) {
-                if (typingIndicator) typingIndicator.style.display = 'none';
-            } else {
-                if (chatHeaderTitle && runtime.state.chats[chatId]) {
-                    chatHeaderTitle.textContent = runtime.state.chats[chatId].name;
-                    chatHeaderTitle.classList.remove('typing-status');
-                }
-            }
+            showReplyError(chatId, 'Enter a base URL and select a model in API Connections.');
             return;
         }
 
@@ -70,7 +46,7 @@ async function triggerAiResponseForConversation() {
         );
 
         if (isVideoCallRequest) {
-            await respondToVideoCallRequest(chat, chatId);
+            await respondToVideoCallRequest(chat, chatId, signal);
             return;
         }
 
@@ -97,12 +73,13 @@ Decline: {"decision": "reject", "reason": "I'm not ready yet. Please give me a l
                 const response = await requestContextCompletion(chat, {
                     instructions: decisionPrompt, task: 'QQ friend decision',
                     request: [{ role: 'user', content: 'Review the friend request and return your decision.' }]
-                });
+                }, { signal });
 
                 if (!response.ok) {
                     throw new Error(`API request failed: ${(await response.json()).error.message}`);
                 }
                 const data = await response.json();
+                signal.throwIfAborted();
 
                 const rawContent = getGeminiResponseText(data).replace(/^```json\s*/, '').replace(/```$/, '').trim();
                 const decisionObj = JSON.parse(rawContent);
@@ -119,32 +96,39 @@ Decline: {"decision": "reject", "reason": "I'm not ready yet. Please give me a l
                 chat.relationship.applicationReason = '';
 
                 await runtime.db.chats.put(chat);
-                renderChatInterface(chatId);
+                if (runtime.state.activeChatId === chatId) renderChatInterface(chatId);
                 renderChatList();
             } catch (error) {
+                if (signal.aborted) return;
 
                 chat.relationship.status = 'blocked_by_ai';
                 await runtime.db.chats.put(chat);
-                await showCustomAlert("Friend Request Failed", `The AI could not process your friend request. Try again later. Error: ${error.message}`);
-                renderChatInterface(chatId);
+                showReplyError(chatId, 'The AI could not process your friend request. ' + error.message);
+                if (runtime.state.activeChatId === chatId) renderChatInterface(chatId);
             }
             return;
         }
 
         const { input, replyToUserTimestamp } = await buildQQReplyInput(chat);
+        signal.throwIfAborted();
         const streamingPreview = document.getElementById('context-stream-preview');
         let response;
         try {
             response = await requestContextCompletion(chat, input, {
-                swipes: !chat.settings.isOfflineMode, onText: text => {
-                    if (!streamingPreview || runtime.state.activeChatId !== chatId) return;
+                signal, swipes: !chat.settings.isOfflineMode, onText: text => {
+                    if (signal.aborted || !streamingPreview || runtime.state.activeChatId !== chatId) return;
                     const preview = streamingReplyText(text);
+                    streamingPreview.dataset.chatId = chatId;
                     streamingPreview.textContent = preview.slice(-700);
                     streamingPreview.hidden = !preview;
                 }
             });
         } finally {
-            if (streamingPreview) { streamingPreview.hidden = true; streamingPreview.textContent = ''; }
+            if (streamingPreview?.dataset.chatId === chatId) {
+                streamingPreview.hidden = true;
+                streamingPreview.textContent = '';
+                delete streamingPreview.dataset.chatId;
+            }
         }
 
         if (!response.ok) {
@@ -157,9 +141,12 @@ Decline: {"decision": "reject", "reason": "I'm not ready yet. Please give me a l
             throw new Error(`API returned HTTP ${response.status}${detail ? ' - ' + detail.slice(0, 4000) : ''}`);
         }
 
-        await applyChatAiResponse(chat, chatId, await response.json(), replyToUserTimestamp);
+        const data = await response.json();
+        signal.throwIfAborted();
+        await applyChatAiResponse(chat, chatId, data, replyToUserTimestamp, signal);
 
     } catch (error) {
+        if (signal.aborted) return;
 
         chat.history = chat.history.filter(msg => !msg.isTemporary);
 
@@ -167,10 +154,7 @@ Decline: {"decision": "reject", "reason": "I'm not ready yet. Please give me a l
             chat.relationship.status = 'blocked_by_ai';
             await showCustomAlert("Friend Request Failed", `The AI could not process your friend request. Try again later. Error: ${error.message}`);
         } else {
-            await showCustomAlert(
-                "API Request Failed",
-                'The AI did not reply. ' + error.message
-            );
+            showReplyError(chatId, 'The AI did not reply. ' + error.message);
         }
 
         if (!chat.isGroup && chat.relationship?.status === 'blocked_by_ai') {
@@ -180,21 +164,6 @@ Decline: {"decision": "reject", "reason": "I'm not ready yet. Please give me a l
         runtime.videoCallState.isAwaitingResponse = false;
     } finally {
         setAvatarActingState(chatId, false);
-
-        if (chat.isGroup) {
-            if (typingIndicator) {
-                typingIndicator.style.display = 'none';
-            }
-        } else {
-            if (chatHeaderTitle && runtime.state.chats[chatId]) {
-                chatHeaderTitle.style.opacity = 0;
-                setTimeout(() => {
-                    chatHeaderTitle.textContent = runtime.state.chats[chatId].name;
-                    chatHeaderTitle.classList.remove('typing-status');
-                    chatHeaderTitle.style.opacity = 1;
-                }, 200);
-            }
-        }
         renderChatList();
         stopSilentAudio();
     }

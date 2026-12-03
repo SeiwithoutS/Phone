@@ -161,12 +161,14 @@ export function ChatInterfaceScreen({ database }: { database?: LocalDatabase }) 
             {" "}
             <button id="wait-reply-btn" title="Generate Reply" type="button" aria-label="Generate Reply">
               <Icon name="spark" />
+              <Icon name="stop" />
             </button>
             {" "}
             <IconButton id="send-btn" className="action-button" icon="send" label="Send message" />
             {" "}
           </div>
         </div>
+        <p id="chat-reply-notice" role="status" />
         <p id="chat-tool-notice" role="status" />
         <div id="chat-input-actions-top" hidden={!toolsOpen} onClick={event => {
           if (event.target instanceof Element && event.target.closest("button")) setToolsOpen(false)

@@ -2,7 +2,7 @@ import { preferences } from '../../storage/preferences.js'
 import { getCharacterNAIPrompts, getNovelAISettings } from '../../novelai/images.js'
 import { openImageArchive } from '../../../runtime/dependencies'
 
-export async function createNovelAiMessage(chat, msgData, baseMessage) {
+export async function createNovelAiMessage(chat, msgData, baseMessage, signal) {
     // NovelAI图片分享 - 调用NovelAI API生成高质量图片
     try {
         console.log('📸 NovelAI图片生成开始，AI提供的prompt:', msgData.prompt);
@@ -148,7 +148,8 @@ export async function createNovelAiMessage(chat, msgData, baseMessage) {
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer ' + apiKey
             },
-            body: JSON.stringify(requestBody)
+            body: JSON.stringify(requestBody),
+            signal,
         });
 
         console.log('Response status:', response.status);
@@ -300,6 +301,7 @@ export async function createNovelAiMessage(chat, msgData, baseMessage) {
             }
         }
 
+        if (signal.aborted) return;
         console.log('✅ NAI图片生成成功！');
 
         // 创建naiimag消息
@@ -311,6 +313,7 @@ export async function createNovelAiMessage(chat, msgData, baseMessage) {
             fullPrompt: finalPositivePrompt // 保存完整提示词供查看
         };
     } catch (error) {
+        if (signal.aborted) return;
         console.error('❌ NAI图片生成失败:', error);
         // 失败时降级为文本消息
         return {

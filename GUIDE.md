@@ -1,6 +1,6 @@
 # Guide – Tính năng của Phone
 
-Thiết lập **API Connections**, mở **Edit** để tạo hoặc nhập nhân vật, rồi vào **Chat (QQ)**. Gửi tin nhắn và bấm **Generate Reply** để AI trả lời.
+Thiết lập **API Connections**, mở **Edit** để tạo hoặc nhập nhân vật, rồi vào **Chat (QQ)**. Bấm **Send message** để gửi nội dung và yêu cầu nhân vật trả lời.
 
 ## Trò chuyện
 
@@ -8,7 +8,7 @@ Thiết lập **API Connections**, mở **Edit** để tạo hoặc nhập nhân
 | --- | --- |
 | **Edit** | Tạo hoặc nhập nhân vật từ PNG, JSON, CHARX. Chỉnh lời chào, hồ sơ và ảnh đại diện. **Delete character** xóa nhân vật, lịch sử chat riêng, các nhánh và dữ liệu riêng của nhân vật. |
 | **Chat (QQ)** | Trò chuyện riêng hoặc nhóm. Tìm lịch sử, trích dẫn, lưu, sửa, xóa, nhập và xuất hội thoại. Tạo phiên mới hoặc tách nhánh từ một tin nhắn. |
-| **Generate Reply, Regen và Swipe** | Tạo phản hồi, tạo lại lượt vừa trả lời hoặc chuyển giữa các phiên bản của lượt AI. |
+| **Generate Reply, Regen và Swipe** | Tạo phản hồi, tạo lại lượt vừa trả lời hoặc chuyển giữa các phiên bản của lượt AI. Trong lúc chờ, bấm **Stop reply** tại nút Generate Reply để hủy yêu cầu. Tin đã gửi và các bong bóng đã hiện vẫn nằm trong lịch sử. Có thể quay về danh sách chat khi đang Regen. |
 | **Persona và NPC** | Persona đổi vai, tên, ảnh và thông tin của bạn trong chat. NPC thêm nhân vật phụ cho nhóm và hoạt động mô phỏng. |
 | **Chat Settings** | Chỉnh ngoại hình, avatar, múi giờ, tính năng của từng chat, bộ nhớ dài hạn và liên kết các bộ prompt. **Diary** lưu nhật ký của nhân vật trong chat riêng. |
 | **Thanh công cụ +** | Gửi ảnh, mô tả ảnh, thoại, vị trí, bình chọn, lì xì, chuyển tiền, quà và yêu cầu thanh toán. Có nút gọi video, gọi nhóm, Nudge, Plot, thông báo nhóm và danh sách việc cần làm. |
@@ -16,6 +16,8 @@ Thiết lập **API Connections**, mở **Edit** để tạo hoặc nhập nhân
 | **Read together** | Gửi tên sách, tác giả, mô tả và đoạn trích vào chat. Có thể chọn đoạn ngẫu nhiên, bôi đen đoạn mới hoặc chọn từ danh sách highlight. |
 | **Screenshot** | Chọn các tin nhắn để tải ảnh PNG dài bằng **Long Screenshot**. |
 | **Calendar trong QQ** | Bật nhắc lịch riêng cho từng chat. AI nhận ngày trong lịch và các sự kiện có bật nhắc khi tạo phản hồi. |
+
+Trong SillyTavern, mở **Persona Management** và bấm **Backup** để tải `personas_*.json`. Sau đó mở **Chat (QQ) → Persona → Import personas** trong eephone và chọn tệp JSON. Nếu có ảnh từ thư mục `User Avatars`, đặt chúng cùng thư mục với JSON rồi chọn chung trong hộp chọn tệp để ghép theo tên. Bạn cũng có thể thêm ảnh sau bằng **Edit persona**. **Export personas** xuất một JSON để nhập lại vào eephone, kèm ảnh đã tải lên, URL ảnh, vị trí và múi giờ.
 
 ## Cấu hình AI
 

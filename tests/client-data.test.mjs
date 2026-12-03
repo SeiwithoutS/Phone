@@ -10,6 +10,34 @@ const vite = await createServer({ configFile: false, appType: 'custom',
   server: { middlewareMode: true, watch: null, hmr: false }, optimizeDeps: { noDiscovery: true } })
 after(() => vite.close())
 
+test('persona transfers restore SillyTavern backups and round-trip eephone details without replacing existing personas', async () => {
+  const { exportPersonas, mergePersonaImport, readPersonaImport } = await vite.ssrLoadModule('/src/features/personas/transfer.ts')
+  const sample = { personas: { 'first.png': 'Mai', 'second.png': 'Mai' },
+    persona_descriptions: { 'first.png': { description: 'Hà Nội' } }, default_persona: 'first.png' }
+  const st = readPersonaImport(sample)
+  assert.deepEqual(st.entries.map(({ row, avatarFile }) => [row.name, row.persona, avatarFile]), [
+    ['Mai', 'Hà Nội', 'first.png'], ['Mai', '', 'second.png'],
+  ])
+  const initial = mergePersonaImport([], st)
+  assert.equal(initial.added.length, 2)
+  assert.equal(initial.preferred, initial.added[0].id)
+  assert.equal(mergePersonaImport(initial.added, readPersonaImport(sample)).added.length, 0)
+  const avatar = 'data:image/png;base64,AAH//w=='
+  const withAvatar = readPersonaImport(sample)
+  withAvatar.entries[0].row.avatar = avatar
+  const { updated } = mergePersonaImport(initial.added, withAvatar)
+  assert.equal(updated[0].avatar, avatar)
+  const row = { ...updated[0], location: 'Hà Nội', timeZone: 'Asia/Ho_Chi_Minh' }
+  const exported = JSON.parse(JSON.stringify(exportPersonas([row], row.id)))
+  assert.deepEqual(readPersonaImport(exported).entries[0].row, row)
+  const edited = { ...row, persona: 'Current profile' }
+  const merged = mergePersonaImport([edited], readPersonaImport(exported))
+  assert.notEqual(merged.added[0].id, edited.id)
+  assert.equal(merged.added[0].persona, 'Hà Nội')
+  assert.equal(edited.persona, 'Current profile')
+  assert.throws(() => readPersonaImport({ ...exported, personas: [row, row] }), /duplicate persona/)
+})
+
 test('restore distinguishes a valid empty backup from malformed or partial data', async () => {
   const { readBackup } = await vite.ssrLoadModule('/src/legacy/backup/backup.js')
   const tables = [{ name: 'chats' }]
